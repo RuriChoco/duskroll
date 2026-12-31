@@ -1,4 +1,5 @@
 """Package the Godot Windows export together with its redistributable notices."""
+from configparser import ConfigParser
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,11 @@ runtime = json.loads((data / "Duskroll.runtimeconfig.json").read_text(encoding="
 version = runtime["runtimeOptions"]["includedFrameworks"][0]["version"]
 cache = Path(os.getenv("NUGET_PACKAGES", Path.home() / ".nuget" / "packages"))
 notices = cache / "microsoft.netcore.app.runtime.win-x64" / version
-output = build / "Duskroll-v0.1.0-win-x64.zip"
+project = ConfigParser()
+with (root / "project.godot").open(encoding="utf-8") as settings:
+    project.read_string("[global]\n" + settings.read())
+game_version = project["application"]["config/version"].strip('"')
+output = build / f"Duskroll-v{game_version}-win-x64.zip"
 with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=7) as archive:
     for name in ["Duskroll.exe", "Duskroll.pck"]:
         archive.write(game / name, f"Duskroll/{name}")

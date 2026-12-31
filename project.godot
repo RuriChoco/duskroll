@@ -2,9 +2,9 @@ config_version=5
 
 [application]
 config/name="Duskroll"
-config/version="0.1.0"
+config/version="0.1.1"
 run/main_scene="res://Battle.tscn"
-config/features=PackedStringArray("4.3", "C#", "GL Compatibility")
+config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 config/icon="res://art/icon.png"
 
 [display]

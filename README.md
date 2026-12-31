@@ -1,8 +1,8 @@
 # Duskroll
 
-A ten-round card roguelite for Windows x64. Roll a d20, read the weather and spend your mana before the surviving enemies strike back. Built in Godot 4.3 with C#.
+A ten-round card roguelite for Windows x64. Roll a d20, read the weather and spend your mana before the surviving enemies strike back. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows demo](https://github.com/RuriChoco/duskroll/releases/download/v0.1.0/Duskroll-v0.1.0-win-x64.zip)** · [Design notes and probabilities](docs/design.md)
+**[Download the Windows demo](https://github.com/RuriChoco/duskroll/releases/download/v0.1.1/Duskroll-v0.1.1-win-x64.zip)** · [Design notes and probabilities](docs/design.md)
 
 ![Duskroll combat: three ability cards face three enemies across a valley at sunset.](docs/battle.png)
 
@@ -29,7 +29,7 @@ At camp, spend gold on better gear or a potion. Spend a rune card to attempt a p
 
 ## Build
 
-Use the .NET edition of Godot 4.3 stable, its matching .NET Windows export templates and a .NET 8 SDK. Open `project.godot` and build the C# project before pressing F5. The command-line equivalent, from this directory:
+Use the .NET edition of Godot 4.8 stable, its matching .NET Windows export templates and a .NET 10 SDK. Open `project.godot` and build the C# project before pressing F5. The command-line equivalent, from this directory:
 
 ```sh
 dotnet build Duskroll.csproj
@@ -39,7 +39,7 @@ godot --headless --export-release "Windows Desktop" build/Duskroll/Duskroll.exe
 python3 package.py
 ```
 
-`package.py` collects notices and writes the release ZIP under `build/`. On Linux with the GodotSharp Flatpak, substitute `flatpak run org.godotengine.GodotSharp` for `godot` and `flatpak run --command=dotnet org.godotengine.GodotSharp` for `dotnet`.
+`package.py` collects notices and writes the release ZIP under `build/`. If the editor is installed from the Linux archive, substitute the path to `Godot_v4.8-stable_mono_linux.x86_64` for `godot`. When upgrading from v0.1.0, start with an empty `build/Duskroll` folder to avoid mixing runtimes.
 
 ## Test
 
