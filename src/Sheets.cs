@@ -39,7 +39,14 @@ public partial class Battle
             Text($"Upgrade bonus: +{game.Upgrades[i]}",770,y+16,18,Pale);
             Button(1090,y,137,52,"Craft",()=>game.Forge(n),false,game.Runes>0);
         }
-        string tip = game.Round==3 ? "Ember Mage unlocked for future runs!" : "Runes carry over between rounds. A failed craft consumes the rune.";
+        string tip = game.Round switch {
+            1 => "A bell tolls across the water. The ferryman lights a lantern.",
+            3 => "The Ember Mage joins the crossing. You can choose her on your next run.",
+            5 => "Mira flashes her lantern twice. The water has reached the deck.",
+            8 => "You can see the chain wheel now. Two bells remain.",
+            9 => "The ninth bell falls silent. Mira ties the lantern to the mast.",
+            _ => "Runes carry over between rounds. A failed craft consumes the rune."
+        };
         Label(game.Message=="" ? tip : game.Message,720,605,22,Mint);
         Button(475,689,253,57,"Equipment",()=>sheet=Sheet.Gear);
         Button(908,689,342,60,$"Enter Round {game.Round+1}",()=>game.Continue(),true);
@@ -52,22 +59,30 @@ public partial class Battle
     }
     void Result()
     {
-        bool win=game.Phase==Phase.Won;
-        Window(win ? "The vale is safe" : "Fallen in battle",780,542);
-        Sprite(win ? game.Mage ? "mage" : "knight" : "skull",720,318,120);
-        Label(win ? "You survived all ten rounds!" : $"Your journey ended in round {game.Round}.",720,410,26);
-        Label("Begin a new run",720,474,22,Gold,true);
-        HeroButtons(552);
+        Window("Fallen in battle",780,542);
+        Sprite("skull",720,318,120);
+        Label($"You fell in round {game.Round}. The die rolls back to the first bell.",720,410,24);
+        Button(720,504,260,58,"Try again",()=>Start(game.Mage),true);
+        Button(720,589,260,54,"Main Menu",Home);
     }
     void Overlay()
     {
+        if(sheet==Sheet.Settings) Options();
+        if(sheet==Sheet.Leave)
+        {
+            Window("Leave the vale?",740,366);
+            Label("Returning to the menu ends this run. Hero unlocks are kept.",720,384,23);
+            Button(566,484,234,58,"Keep playing",()=>sheet=Sheet.None,true);
+            Button(874,484,234,58,"End Run",Home);
+        }
         if(sheet==Sheet.Pause)
         {
-            Window("Paused",552,534);
-            Button(720,337,328,56,"Resume",Back,true);
-            Button(720,415,328,56,"How to play",()=>sheet=Sheet.Guide);
-            Button(720,493,328,56,"New run",()=>sheet=Sheet.Restart);
-            Button(720,571,328,56,"Quit game",()=>GetTree().Quit());
+            Window("Paused",552,558);
+            Button(720,281,328,56,"Resume",Back,true);
+            Button(720,362,328,56,"How to play",()=>sheet=Sheet.Guide);
+            Button(720,443,328,56,"Settings",()=>sheet=Sheet.Settings);
+            Button(720,524,328,56,"New run",()=>sheet=Sheet.Restart);
+            Button(720,605,328,56,"Main Menu",()=>sheet=Sheet.Leave);
         }
         if(sheet==Sheet.Restart)
         {

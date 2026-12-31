@@ -20,4 +20,8 @@ This demo interprets the three cards on the left as reusable actions belonging t
 2. Does Firestorm remain the obvious choice in rain or with two enemies left? Compare single-target purchases against area upgrades before adding more cards.
 3. Is a failed craft exciting or frustrating? Track how many runes players leave unused at the last camp.
 
-The demo focuses on a complete run. Story chapters, a larger deck, inventory storage and mid-run saves are outside this build.
+## Chapter structure
+
+Chapter I follows the last ferry out of the vale. The player hears a bell after each victory, and the trader reports what is happening on the river. Clearing the tenth wave resolves the rescue across every boss variant. A second die leaves a question for the next chapter.
+
+The tutorial uses the first three mana of an ordinary first turn. It teaches the roll, Firestorm and targeted Strike. A player who skips mid-turn keeps the roll, damage and remaining mana. A larger deck, inventory storage and mid-run saves are outside this build.

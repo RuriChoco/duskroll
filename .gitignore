@@ -6,3 +6,14 @@ obj/
 build/
 *.user
 *.tmp
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.key
+*.keystore
+*.jks
+*.pdb
+export_credentials.cfg
+__pycache__/

@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Run.cs" />
+    <Compile Include="../src/Preferences.cs" />
   </ItemGroup>
 </Project>

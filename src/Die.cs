@@ -30,7 +30,7 @@ public partial class Battle
         Label(weather,757,164,20,Cream,false,170);
 
         bool ready=game.Phase==Phase.Roll;
-        bool hover=Hot(620,296,200,204,Roll,ready && CanInteract);
+        bool hover=Hot(620,296,200,204,Roll,ready && CanInteract && lesson<=0);
         float bob=S(clock*2)*6;
         float scale=hover ? 1.05f : 1;
         if(rolling>0) scale+=.1f*S(rolling*9);
@@ -74,7 +74,7 @@ public partial class Battle
             if(ready) Roll();
             else if(aiming) aiming=false;
             else End();
-        },true,rolling<=0,26);
+        },true,rolling<=0 && (lesson<=0 || aiming),26);
         string hint=ready ? "SPACE   /   Roll" : aiming ? "1 – 3   /   Target" : "1 – 3   /   Play card";
         if (rolling<=0) Label(hint,720,637,18,Pale);
     }

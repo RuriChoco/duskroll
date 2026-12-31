@@ -76,15 +76,16 @@ public partial class Battle
     void Background()
     {
         DrawTextureRect(art["vale"],new(0,0,1440,810),false);
-        if (game.Sky!=Weather.Sunny) Box(0,0,1440,810,game.Sky==Weather.Frost?"578ad055":"111e5088");
+        var sky = stage==Stage.Playing ? game.Sky : Weather.Sunny;
+        if (sky!=Weather.Sunny) Box(0,0,1440,810,sky==Weather.Frost?"578ad055":"111e5088");
         for (int i=0;i<76;i++)
         {
             float x = (i*181)%1440 + S(clock+i)*11;
-            float y = (float)((i*233 + clock*(game.Sky==Weather.Sunny ? -12 : 55)+810000)%810);
-            if (game.Sky is Weather.Rain or Weather.Storm)
+            float y = (float)((i*233 + clock*(sky==Weather.Sunny ? -12 : 55)+810000)%810);
+            if (sky is Weather.Rain or Weather.Storm)
                 Line(x,y,x-5,y+16,"c0eaff77");
             else
-                DrawRect(new(x,y,3,3),new Color(C(game.Sky==Weather.Sunny ? "ffdf8a" : "e7faff"),.55f+.42f*S(clock*2+i)));
+                DrawRect(new(x,y,3,3),new Color(C(sky==Weather.Sunny ? "ffdf8a" : "e7faff"),.55f+.42f*S(clock*2+i)));
         }
     }
     void Header()
@@ -111,7 +112,7 @@ public partial class Battle
         {
             int index=i, x=1251+61*i;
             bool hot=Hot(x-24,17,48,48,()=>{
-                if(index==0){mute=!mute;audio.Stop();Save();}
+                if(index==0) ToggleMute();
                 else sheet=index==1 ? Sheet.Guide : Sheet.Pause;
             });
             Panel(x-23,18,46,46,hot ? "433955" : "1c1c34",hot ? Gold : Rim,7);
@@ -161,7 +162,7 @@ public partial class Battle
         Label(info,720,759,23,Cream,false,425);
         Text($"Block   {game.Block+game.Armor}",986,725,22,Blue);
         Text($"Incoming   {game.Incoming}",986,760,22,Red);
-        Button(1280,743,200,58,"Equipment",()=>sheet=Sheet.Gear);
+        if(lesson<0) Button(1280,743,200,58,"Equipment",()=>sheet=Sheet.Gear);
     }
     void SideHeading(int x,string text,string color)
     {
@@ -181,7 +182,7 @@ public partial class Battle
             int k=i;
             var f=game.Foes[i];
             float y=182+i*154;
-            bool active=game.CanPlay(i);
+            bool active=game.CanPlay(i) && Allowed(i);
             bool hover=Hot(50,y,404,132,()=>Cast(k),active && CanInteract);
             bool selected=aiming && i==0;
             float x=50+(hover || selected?9:0);

@@ -117,7 +117,8 @@ public class Run
         Phase = Phase.Play;
         Message = Die == 20 ? "Natural 20!  +2 damage this turn." : $"Rolled {Die} for {Mana} mana. Choose a card.";
     }
-    public bool CanPlay(int card) => Phase == Phase.Play && Mana >= Cost(card) && (card != 2 || Block == 0);
+    public bool CanPlay(int card) => Phase == Phase.Play && card is >= 0 and < 3 &&
+        Mana >= Cost(card) && (card != 2 || Block == 0);
     public void Play(int card, int target = -1)
     {
         if (!CanPlay(card) || (card == 0 && (target < 0 || target >= Foes.Length || !Foes[target].Alive))) return;
@@ -164,7 +165,8 @@ public class Run
     }
     public void Buy(int slot)
     {
-        if (Phase != Phase.Camp || Offers[slot] is not Gear item || Gold < Prices[slot]) return;
+        if (Phase != Phase.Camp || slot < 0 || slot >= Offers.Length ||
+            Offers[slot] is not Gear item || Gold < Prices[slot]) return;
         Equipped[slot] = item;
         Offers[slot] = null;
         Gold -= Prices[slot];
@@ -180,7 +182,7 @@ public class Run
     }
     public void Forge(int card)
     {
-        if (Phase != Phase.Camp || Runes == 0) return;
+        if (Phase != Phase.Camp || Runes <= 0 || card < 0 || card >= Upgrades.Length) return;
         Runes--;
         if (rng.Next(100) < 75)
         {

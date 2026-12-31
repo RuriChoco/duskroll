@@ -8,6 +8,22 @@ var rolls = Enumerable.Range(0,100).Select(Run.Boss).ToArray();
 Check(rolls.Count(r=>r==Rank.Ancient)==2 && rolls.Count(r=>r==Rank.Elite)==8 &&
       rolls.Count(r=>r==Rank.Normal)==10, "Boss probabilities");
 var invalid = new Run();
+string profile=Path.GetTempFileName();
+try
+{
+    var saved=new Preferences(true,false,true,true);
+    saved.Write(profile);
+    Check(Preferences.Read(profile)==saved,"Preferences round trip");
+    File.WriteAllText(profile,"[player]\r\n\r\nmage=true\r\n\r\n[audio]\r\n\r\nmute=false\r\n");
+    Check(Preferences.Read(profile)==new Preferences(true,false,false,false),"Legacy migration");
+    foreach(string contents in new[]{"",new string('X',1024),"[player]\nmage=true\n[audio]\nmute=false\ngold=1234",
+                                     "[player]\nmage=true\n[audio]\nmute=1","[player]\nmage=Object()\n[audio]\nmute=false"})
+    {
+        File.WriteAllText(profile,contents);
+        Check(Preferences.Read(profile)==default,"Invalid preference data");
+    }
+}
+finally { File.Delete(profile); }
 invalid.Play(0,0);
 invalid.Continue();
 Check(invalid.Foes[0].Hp==13 && invalid.Round==1 && invalid.Mana==0, "Out-of-phase action");
@@ -15,6 +31,9 @@ invalid.Roll();
 int mana=invalid.Mana;
 invalid.Roll();
 invalid.Play(0,-1);
+invalid.Play(0,3);
+invalid.Play(-1);
+invalid.Play(int.MaxValue);
 Check(mana==invalid.Mana, "Reroll or missing target");
 int nextHit=invalid.Incoming;
 invalid.Play(2);
@@ -39,6 +58,14 @@ foreach(bool mage in new[]{false,true})
         {
             if(r.Phase==Phase.Camp)
             {
+                int gold=r.Gold;
+                r.Forge(-1);
+                r.Forge(3);
+                r.Buy(-1);
+                r.Buy(2);
+                r.Roll();
+                r.EndTurn();
+                Check(r.Runes==1 && r.Gold==gold && r.Phase==Phase.Camp,"Rejected camp commands");
                 if(r.Hp<r.MaxHp-10) r.Heal();
                 foreach(int slot in new[]{1,0})
                     if(r.Offers[slot]!.Level>(r.Equipped[slot]?.Level??0)) r.Buy(slot);
