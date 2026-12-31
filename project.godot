@@ -1,0 +1,23 @@
+config_version=5
+
+[application]
+config/name="Duskroll"
+config/version="0.1.0"
+run/main_scene="res://Battle.tscn"
+config/features=PackedStringArray("4.3", "C#", "GL Compatibility")
+config/icon="res://art/icon.png"
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=810
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[dotnet]
+project/assembly_name="Duskroll"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.045, 0.042, 0.095, 1)
