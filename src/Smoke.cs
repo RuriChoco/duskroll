@@ -102,6 +102,8 @@ public partial class Battle
             await Click(720,673);
             if(game.Phase!=Phase.Roll) throw new Exception("Combat");
             Capture("roll");
+            await Click(777,736);
+            if(game.Phase!=Phase.Roll || game.Block!=0) throw new Exception("Cards before roll");
             await Pad(JoyButton.LeftShoulder);
             while(rolling>0) await Frame();
             if(game.Phase!=Phase.Play || music.Stream!=watches) throw new Exception("Roll");
@@ -111,6 +113,11 @@ public partial class Battle
             await Pad(JoyButton.DpadRight);
             if(skill!=3) throw new Exception("Bolt selection");
             await Pad(JoyButton.B);
+            await Click(891,736);
+            if(skill!=3) throw new Exception("Bolt card");
+            Capture("bolt");
+            await Click(549,736);
+            if(skill!=0) throw new Exception("Strike card");
             await Press(Key.I);
             Capture("equipment");
             await Press(Key.Escape);
@@ -120,6 +127,11 @@ public partial class Battle
             await Click(666,729);
             if(game.DamageRoll==0 && game.Accuracy==0) throw new Exception("Spell");
             Capture("spell");
+            int beforeGuard=game.Mana;
+            await Click(777,736);
+            if(game.Block==0 || game.Mana!=beforeGuard-1) throw new Exception("Guard card");
+            await Click(777,736);
+            if(game.Mana!=beforeGuard-1) throw new Exception("Guard already active");
             for(int step=0;step<60 && BattleActive;step++)
             {
                 if(game.Phase==Phase.Roll)

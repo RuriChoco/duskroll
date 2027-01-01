@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.1/Duskroll-v0.3.1-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.2/Duskroll-v0.3.2-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -35,7 +35,7 @@ Roll for mana: 1–7 gives 3, 8–15 gives 4, and 16–20 gives 5. A natural 20 
 | Guard | 1 | d4 + 6 block, once per turn; always succeeds |
 | Bolt | 2 | d12 + 4 against a target within seven tiles |
 
-Click a mint dot to move. Click an enemy to strike, or select Bolt before clicking. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
+Click a mint dot to move. The four cards at the bottom are reusable actions. Each shows its shortcut on the left and mana cost on the right. The gold nameplate marks your selected attack. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
 
 The orange part of your health bar shows how much HP you would lose by ending the turn here. Hover over an enemy or cycle targets to see its attack and range. Hover over a skill to see its dice and reach. For a full breakdown, click your portrait or open **Equipment** (`I` or gamepad `Y`). The pause menu includes **How to play**.
 

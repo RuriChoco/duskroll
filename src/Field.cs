@@ -360,10 +360,10 @@ public partial class Battle
         if(n<3) Sprite(n==0?"strike":n==1?"fire":"guard",x,y,size);
         else
         {
-            DrawSetTransform(V(x,y),0,V(size/50,size/50));
-            DrawColoredPolygon([V(3,-22),V(18,-22),V(1,-4),V(15,-4),V(-15,23),V(-5,3),V(-17,3)],C("d090fb"));
-            Line(6,-17,-10,0,Cream,3);Line(-10,0,6,0,Cream,3);Line(6,0,-10,15,Cream,3);
-            DrawSetTransform(Vector2.Zero);
+            // Preserve the caller's transform when drawing on a tilted card.
+            Vector2 P(float u,float v) => V(x,y)+V(u,v)*(size/50);
+            DrawColoredPolygon([P(3,-22),P(18,-22),P(1,-4),P(15,-4),P(-15,23),P(-5,3),P(-17,3)],C("d090fb"));
+            DrawPolyline([P(6,-17),P(-10,0),P(6,0),P(-10,15)],C(Cream),3*size/50,true);
         }
     }
 }

@@ -204,40 +204,91 @@ public partial class Battle
         return $"{Run.Card(i)}   •   d{Run.Sides(i)} + {game.Value(i)}   •   {aim}";
     }
 
-    void CombatHud(bool forecast)
+    static readonly string[] CardSky=["3b507a","762c3c","21486a","4d3074"];
+    static readonly string[] CardLight=["ffd981","ff7536","5edaff","c589ff"];
+
+    void CardArt(int n)
     {
-        bool roll=game.Phase==Phase.Roll;
+        // The illustration sits behind the original skill icon, in local card coordinates.
+        Box(-46,6,92,84,CardSky[n]);
+        for(int i=0;i<5;i++)
+            Dot(0,48,42-i*6,CardLight[n]+"19");
+        for(int i=0;i<17;i++)
+        {
+            int x=(i*37+n*7)%86-43,y=12+(i*29+n*17)%62;
+            if(i%5==0) Diamond(x,y,2,CardLight[n]);
+            else Box(x,y,2,2,CardLight[n]+"b0");
+        }
+        for(int i=0;i<2;i++)
+        {
+            string shade=i==0?"18173388":"13132be6";
+            for(int j=0;j<10;j++)
+            {
+                int x=-45+j*10,top=73+(i*9)-(j*13+n*7+i*3)%15;
+                if(n==2)
+                {
+                    Box(x,top,10,90-top,shade);
+                    Box(x,top-3,3,3,shade);
+                    Box(x+7,top-3,3,3,shade);
+                }
+                else
+                    DrawColoredPolygon([V(x,90),V(x+5,top),V(x+10,90)],C(shade));
+            }
+        }
+        Icon(n,0,52,60);
+    }
+
+    int ActionHand(bool roll)
+    {
         int preview=-1;
         for(int i=0;i<4;i++)
         {
             int n=i;
-            float x=558+108*i;
-            bool ready=game.CanPlay(n),selected=ready && skill==i;
-            bool hot=Hot(x-49,686,98,104,()=>{if(roll) Notice("Roll for mana first.");else Select(n);});
+            float x=549+114*i;
+            bool ready=game.CanPlay(i),selected=ready && skill==i;
+            // Keep the click area fixed when a card lifts, so hovering cannot move it away.
+            bool hot=Hot(x-56,663,112,144,()=>{if(roll) Notice("Roll for mana first.");else Select(n);});
             if(hot) preview=i;
-            float y=hot?722:729;
-            if(selected) Dot(x,y,44,"ffcd612f");
-            Medallion(x,y,36,selected || hot,ready?"372947":"222132");
-            Icon(i,x,y,51);
-            if(!ready) Dot(x,y,33,"10132c77");
+            float top=hot?665:selected?667:i is 0 or 3?674:670;
+            float angle=hot || selected ? 0 : Mathf.DegToRad((i-1.5f)*2.6f);
+            DrawSetTransform(V(x,top+62)-V(0,62).Rotated(angle),angle);
+            string edge=selected?"ffe290":hot?Cream:ready?Brass:Rim;
+            Panel(-52,4,104,124,"080a19b0","080a1977",9);
+            Panel(-52,0,104,124,selected?"a16434":Ink,edge,9);
+            CardArt(n);
+            if(!ready) Box(-46,6,92,84,"10132c95");
+            Panel(-47,87,94,31,selected?"f9d78c":"19182f",edge,5);
+            Label(Run.Card(i),0,102,20,selected?"32192a":ready?Cream:Pale,false,86);
+            Line(-45,6,45,6,edge);
+            Diamond(0,87,5,edge);
+            Diamond(0,87,3,CardLight[i]);
             string key=KeyName(6+i);
-            float keyWidth=Math.Clamp(body.GetStringSize(key,fontSize:16).X+10,32,75);
-            Panel(x-47,y-35,keyWidth,24,Ink,selected?Gold:Rim,6);
-            Label(key,x-47+keyWidth/2,y-23,16,Cream,false,keyWidth-4);
-            Dot(x+29,y+19,14,Ink);Dot(x+29,y+19,12,ready?"2868a8":"3d4464");
-            Label($"{Run.Cost(i)}",x+29,y+19,17);
-            Label(Run.Card(i),x,y+50,20,selected?Gold:Cream);
+            float w=Math.Clamp(body.GetStringSize(key,fontSize:16).X+10,28,62);
+            Panel(-49,3,w,24,Ink,edge,5);
+            Label(key,-49+w/2,15,16,Cream,false,w-4);
+            Dot(34,17,15,Ink);
+            Dot(34,17,13,ready?Blue:Rim);
+            Dot(34,17,11,ready?"2456a0":"30334c");
+            Label($"{Run.Cost(i)}",34,17,18);
+            DrawSetTransform(Vector2.Zero);
         }
+        return preview;
+    }
+
+    void CombatHud(bool forecast)
+    {
+        bool roll=game.Phase==Phase.Roll;
+        int preview=ActionHand(roll);
         bool turn=Hot(1160,685,244,93,()=>{if(roll) Roll();else End();});
         Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
         FieldDie(1209,732,turn);
         Label(rolling>0?"Rolling…":roll?"Roll":"End turn",1317,722,21,"32192a",true);
         Label(KeyName(roll?13:5),1317,746,17,"32192a",false,129);
-        if(noticeTime>0) Caption(notice,656,Gold);
-        else if(flash>-.7f && game.Result.Length>0) Caption(game.Result,656,Gold);
-        else if(preview>=0) Caption(SkillDetail(preview),656,Cream);
-        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,656,Gold);
-        else if(!roll && usingPad) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",656,Cream);
+        if(noticeTime>0) Caption(notice,643,Gold);
+        else if(flash>-.7f && game.Result.Length>0) Caption(game.Result,643,Gold);
+        else if(preview>=0) Caption(SkillDetail(preview),643,Cream);
+        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,643,Gold);
+        else if(!roll && usingPad) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
         if(forecast) return;
         if(inspected>=0 || (inspectTime>0 && !roll))
         {
