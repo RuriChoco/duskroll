@@ -239,8 +239,8 @@ public partial class Battle
     {
         string instruction=lesson switch {
             0 => controller?"Choose a trail. Move with the left stick or click a landmark.":$"Choose a trail. Move with {MoveHint} or click a landmark.",
-            1 => "Roll for mana. Red numbers warn of incoming attacks.",
-            2 => "Move up to 3 steps. Strike up close or cast Firestorm.",
+            1 => "Roll for mana. Low rolls weaken or slow you for one turn.",
+            2 => $"Move up to {(game.Effect==TurnEffect.Slowed?2:3)} steps. Strike up close or cast Firestorm.",
             _ => "A 4+ hits. Use Guard to block incoming damage."
         };
         float y=Exploring?762:105;

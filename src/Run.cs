@@ -7,6 +7,7 @@ namespace Duskroll;
 public enum Phase { Travel, Visit, Roll, Play, Camp, Won, Lost }
 public enum Weather { Sunny, Rain, Frost, Storm }
 public enum Rank { Normal, Lesser, Warden, Elite, Ancient }
+public enum TurnEffect { None, Weakened, Slowed, ShakenFoes, Empowered }
 public record Gear(string Set, int Slot, int Level)
 {
     public string Name => $"{Set} {(Slot == 0 ? "Blade" : "Mail")}  Lv. {Level}";
@@ -41,6 +42,20 @@ public class Run
     public int Gold { get; private set; } = 35;
     public int Mana { get; private set; }
     public int Die { get; private set; }
+    public TurnEffect Effect => Phase!=Phase.Play ? TurnEffect.None : Die switch {
+        1 or 2 => TurnEffect.Weakened,
+        >=3 and <=5 => TurnEffect.Slowed,
+        >=16 and <=19 => TurnEffect.ShakenFoes,
+        20 => TurnEffect.Empowered,
+        _ => TurnEffect.None
+    };
+    public string EffectText => Effect switch {
+        TurnEffect.Weakened => "Weakened: −2 damage",
+        TurnEffect.Slowed => "Slowed: −1 step",
+        TurnEffect.ShakenFoes => "Shaken foes: −1 attack each",
+        TurnEffect.Empowered => "Natural 20: +2 damage",
+        _ => ""
+    };
     public int Block { get; private set; }
     public int Runes { get; private set; } = 1;
     public int[] Upgrades { get; } = new int[4];
@@ -66,7 +81,8 @@ public class Run
     public int[] Prices { get; } = new int[2];
     public bool Matching => Equipped[0] != null && Equipped[0]?.Set == Equipped[1]?.Set;
     public int Armor => (Equipped[1]?.Level ?? 0) + (Matching && Equipped[0]?.Set == "Oak" ? 3 : 0);
-    public int Incoming => Math.Max(0, Foes.Where(Threat).Sum(f => f.Power) - Block - Armor);
+    public int EnemyPower(Foe f) => Math.Max(0,f.Power-(Effect==TurnEffect.ShakenFoes?1:0));
+    public int Incoming => Math.Max(0, Foes.Where(Threat).Sum(EnemyPower) - Block - Armor);
     public bool Threat(Foe f) => f.Alive && Hero.Distance(f.Place)<=f.Reach;
     public string Message { get; private set; } = "";
     public string Reward { get; private set; } = "";
@@ -81,7 +97,8 @@ public class Run
     // Flat bonuses are shown separately from the rolled dice.
     public int Value(int card)
     {
-        int bonus = (Die == 20 ? 2 : 0) + (Matching && Equipped[0]?.Set == "Ash" ? 1 : 0);
+        int bonus = (Effect switch {TurnEffect.Weakened=>-2, TurnEffect.Empowered=>2, _=>0})
+            + (Matching && Equipped[0]?.Set == "Ash" ? 1 : 0);
         return Upgrades[card] + (card switch {
             0 => 4 + bonus + (Equipped[0]?.Level ?? 0) + (Sky == Weather.Storm ? 2 : 0),
             1 => 3 + bonus + (Mage ? 2 : 0) + (Sky == Weather.Sunny ? 2 : Sky == Weather.Rain ? -2 : 0),
@@ -200,14 +217,24 @@ public class Run
         Foes[0].Place=new(5,1); Foes[1].Place=new(7,3); Foes[2].Place=new(5,4);
         Message="Roll the d20 to begin your turn.";
     }
+    // Percentile bands shared by turn and accuracy checks. Damage dice stay uniform.
+    public static int D20(int ticket) => ticket switch {
+        <0 or >=100 => throw new ArgumentOutOfRangeException(nameof(ticket)),
+        <21 => 1+ticket/7,
+        <45 => 4+(ticket-21)/6,
+        <85 => 8+(ticket-45)/5,
+        <93 => 16+(ticket-85)/4,
+        <99 => 18+(ticket-93)/3,
+        _ => 20
+    };
     public void Roll()
     {
         if (Phase != Phase.Roll) return;
-        Die = rng.Next(1, 21);
+        Die = D20(rng.Next(100));
         Mana = Die < 8 ? 3 : Die < 16 ? 4 : 5;
-        Steps=3;
         Phase = Phase.Play;
-        Message = Die == 20 ? "Natural 20!  +2 damage this turn." : $"Rolled {Die} for {Mana} mana. Move or use a skill.";
+        Steps=Effect==TurnEffect.Slowed?2:3;
+        Message = $"Rolled {Die} for {Mana} mana. {EffectText}".TrimEnd();
         Result="";
     }
     public bool CanPlay(int card) => Phase == Phase.Play && card is >= 0 and < 4 &&
@@ -217,18 +244,21 @@ public class Run
         if(!CanPlay(card) || (card is 0 or 3 && !InRange(card,target)) ||
             (card==1 && !Foes.Any(f=>f.Alive && f.Place.Distance(Hero)<=Reach(1)))) return;
         Mana -= Cost(card);
-        Accuracy=card==2 ? 0 : rng.Next(1,21);
+        Accuracy=card==2 ? 0 : D20(rng.Next(100));
         bool miss=Accuracy is >0 and <4;
         DamageRoll=miss ? 0 : rng.Next(1,Sides(card)+1);
         int bonus=Value(card);
-        LastAmount=miss ? 0 : DamageRoll*(Accuracy==20 ? 2 : 1)+bonus;
+        int raw=DamageRoll*(Accuracy==20 ? 2 : 1)+bonus;
+        LastAmount=miss ? 0 : Math.Max(1,raw);
         if(card is 0 or 3) Foes[target].Hurt(LastAmount);
         if(card==1)
             for(int i=0;i<Foes.Length;i++) { if(InRange(card,i)) Foes[i].Hurt(LastAmount); }
         if(card==2) Block=LastAmount;
         string check=card==2 ? "" : $"d20: {Accuracy}   •   ";
         string damage=Accuracy==20 ? $"CRIT!  2 × {DamageRoll}" : $"{DamageRoll}";
-        Result=$"{Card(card)}   {check}"+(miss ? "Miss" : $"d{Sides(card)}: {damage} + {bonus} = {LastAmount}");
+        string modifier=bonus<0 ? $"− {-bonus}" : $"+ {bonus}";
+        string total=raw<1 ? "1 (minimum)" : $"{LastAmount}";
+        Result=$"{Card(card)}   {check}"+(miss ? "Miss" : $"d{Sides(card)}: {damage} {modifier} = {total}");
         Message=card==2 ? $"Guard blocks {Block} damage." : miss ? "The attack missed." : $"Dealt {LastAmount} damage.";
         if (Foes.All(f => !f.Alive)) Clear();
         else if (Mana == 0) EndTurn();

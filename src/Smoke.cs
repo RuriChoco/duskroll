@@ -10,12 +10,21 @@ public partial class Battle
     // Drive public input paths without touching the player's files.
     async void SmokeTest()
     {
+        // The script drives _Input directly. Desktop events must not replace its pointer or bindings.
+        SetProcessInput(false);
         async Task Frame() => await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
         async Task Click(float x,float y)
         {
             using var e = new InputEventMouseButton { Position=V(x,y), Pressed=true, ButtonIndex=MouseButton.Left };
             _Input(e);
             await Frame();
+        }
+        async Task Hover(float x,float y)
+        {
+            using var e=new InputEventMouseMotion {Position=V(x,y),Relative=V(1,0)};
+            _Input(e);
+            double until=clock+.21;
+            while(clock<until) await Frame();
         }
         async Task Pad(JoyButton button)
         {
@@ -102,21 +111,45 @@ public partial class Battle
             await Click(720,673);
             if(game.Phase!=Phase.Roll) throw new Exception("Combat");
             Capture("roll");
-            await Click(777,736);
+            await Click(750,736);
             if(game.Phase!=Phase.Roll || game.Block!=0) throw new Exception("Cards before roll");
-            await Pad(JoyButton.LeftShoulder);
+            await Click(1209,732);
+            if(rolling<=0 || Faces.Length!=20) throw new Exception("D20 launch");
+            while(rolling>RollDuration-.49f) await Frame();
+            Capture("tumble");
+            await Press(Key.Space);
+            while(rolling>RollDuration-Landing-.22f) await Frame();
+            if(game.Phase!=Phase.Play || game.Die is <1 or >20) throw new Exception("D20 landing");
+            int landed=game.Die,earned=game.Mana;
+            Capture("dice");
+            await Click(720,393);
+            await Click(1209,732);
+            await Pad(JoyButton.DpadUp);
             while(rolling>0) await Frame();
-            if(game.Phase!=Phase.Play || music.Stream!=watches) throw new Exception("Roll");
+            if(game.Phase!=Phase.Play || music.Stream!=watches || game.Die!=landed || game.Mana!=earned)
+                throw new Exception("Roll or animation input lock");
             Capture("arena");
+            foreach(int i in new[]{0,1,2,3,2,1,0})
+            {
+                int x=600+80*i;
+                await Hover(x,745);
+                if(hoveredCard!=i || lift[i]<.99f || CardAt(V(x,640))!=i)
+                    throw new Exception($"Hover failed at {i}: {cardPointer} / {hoveredCard}");
+                if(i==1) Capture("hand");
+            }
+            await Hover(1010,742);
+            if(hoveredCard!=-1 || lift.Any(t=>t!=0)) throw new Exception("Hand did not settle");
             await Pad(JoyButton.X);
             if(target!=1 || inspectTime<=0) throw new Exception("Target inspection");
             await Pad(JoyButton.DpadRight);
             if(skill!=3) throw new Exception("Bolt selection");
             await Pad(JoyButton.B);
-            await Click(891,736);
+            await Hover(830,736);
+            await Click(830,641);
             if(skill!=3) throw new Exception("Bolt card");
             Capture("bolt");
-            await Click(549,736);
+            await Hover(610,736);
+            await Click(610,736);
             if(skill!=0) throw new Exception("Strike card");
             await Press(Key.I);
             Capture("equipment");
@@ -124,19 +157,22 @@ public partial class Battle
             await Click(626,434);
             while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
             if(game.Hero!=new Cell(4,3)) throw new Exception("Move");
-            await Click(666,729);
+            await Hover(683,736);
+            await Click(683,736);
             if(game.DamageRoll==0 && game.Accuracy==0) throw new Exception("Spell");
             Capture("spell");
             int beforeGuard=game.Mana;
-            await Click(777,736);
+            await Hover(756,736);
+            await Click(756,736);
             if(game.Block==0 || game.Mana!=beforeGuard-1) throw new Exception("Guard card");
-            await Click(777,736);
+            await Click(756,736);
             if(game.Mana!=beforeGuard-1) throw new Exception("Guard already active");
             for(int step=0;step<60 && BattleActive;step++)
             {
                 if(game.Phase==Phase.Roll)
                 {
-                    await Click(1209,732);
+                    if(game.Turn==2) await Pad(JoyButton.LeftShoulder);
+                    else await Press(Key.Space);
                     while(rolling>0) await Frame();
                     if(game.Phase!=Phase.Play) throw new Exception("HUD roll");
                 }
@@ -195,13 +231,16 @@ public partial class Battle
                     if(game.Phase!=Phase.Play) throw new Exception($"Round {game.Round}: {game.Phase}");
                     var closest=game.Foes.Where(f=>f.Alive).MinBy(f=>f.Place.Distance(game.Hero)*1000+f.Hp)!;
                     int index=Array.IndexOf(game.Foes,closest);
-                    for(int i=0;i<3 && !game.InRange(0,index);i++)
+                    // Cast from safety when Firestorm already covers multiple foes.
+                    bool fire=game.CanPlay(1) && Enumerable.Range(0,game.Foes.Length).Count(i=>game.InRange(1,i))>=2;
+                    while(!fire && game.Steps>0 && !game.InRange(0,index))
                     {
                         var next=Cell.Directions.Select(d=>game.Hero+d).Where(game.Open).MinBy(c=>c.Distance(closest.Place));
                         if(!game.Move(next)) break;
                     }
                     walker=Point(game.Hero);
-                    if(game.CanPlay(1) && Enumerable.Range(0,3).Count(i=>game.InRange(1,i))>=2) Cast(1);
+                    if(game.CanPlay(2) && game.Incoming>=7 && game.Mana>=3) Cast(2);
+                    else if(fire) Cast(1);
                     else if(game.InRange(0,index)) Cast(0,index);
                     else if(game.CanPlay(3) && game.InRange(3,index)) Cast(3,index);
                     else if(game.CanPlay(2)) Cast(2);

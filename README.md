@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.2/Duskroll-v0.3.2-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.3/Duskroll-v0.3.3-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -26,7 +26,18 @@ Trade gold for gear or healing at a trader, spend runes at a forge, or choose th
 
 ![Three enemies and the Knight on a turn-based field](docs/arena.png)
 
-Roll for mana: 1–7 gives 3, 8–15 gives 4, and 16–20 gives 5. A natural 20 adds 2 attack damage this turn. Move up to three steps before or between actions. Each attack makes another d20 roll: **1–3 misses, 4–19 hits, 20 doubles the damage die**. Range includes diagonals. Red numbers show which foes will hit you if you end your turn here. Other foes advance instead.
+The turn roll sets mana and can affect you or your enemies until the turn ends. Both turn and attack d20s favor lower rolls. You have a 15% chance of rolling at least 16 and a 1% chance of a natural 20.
+
+| Turn roll | Mana | Effect for this turn |
+| --- | --- | --- |
+| 1–2 | 3 | Weakened: −2 attack damage, minimum 1 on a hit |
+| 3–5 | 3 | Slowed: two steps instead of three |
+| 6–7 | 3 | No modifier |
+| 8–15 | 4 | No modifier |
+| 16–19 | 5 | Shaken foes: each enemy deals 1 less damage |
+| 20 | 5 | +2 attack damage |
+
+Move before or between actions. Each attack makes another d20 roll: **1–3 misses, 4–19 hits, 20 doubles the damage die**. The attack check does not change your turn effect. Range includes diagonals. Red numbers show which foes will hit you if you end your turn here. Other foes advance instead.
 
 | Skill | Mana | Effect before bonuses |
 | --- | --- | --- |
@@ -35,7 +46,11 @@ Roll for mana: 1–7 gives 3, 8–15 gives 4, and 16–20 gives 5. A natural 20 
 | Guard | 1 | d4 + 6 block, once per turn; always succeeds |
 | Bolt | 2 | d12 + 4 against a target within seven tiles |
 
-Click a mint dot to move. The four cards at the bottom are reusable actions. Each shows its shortcut on the left and mana cost on the right. The gold nameplate marks your selected attack. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
+Click the purple d20, press Space or use LB. The die tumbles into the center of the field, shows your roll and mana, then returns to the corner. Click a mint dot to move.
+
+![The d20 lands and shows the mana gained](docs/dice.png)
+
+The four overlapping cards at the bottom are reusable actions. [Hover to lift a card](docs/hand.png) and inspect its dice and range. Each shows its shortcut on the left and mana cost on the right. The gold nameplate marks your selected attack. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
 
 The orange part of your health bar shows how much HP you would lose by ending the turn here. Hover over an enemy or cycle targets to see its attack and range. Hover over a skill to see its dice and reach. For a full breakdown, click your portrait or open **Equipment** (`I` or gamepad `Y`). The pause menu includes **How to play**.
 

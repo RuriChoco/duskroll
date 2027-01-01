@@ -60,7 +60,50 @@ static void Visit(Run r,Stop stop)
     if(stop!=Stop.Forge) r.Forge(0);
     Check(r.Choice==route && r.Phase==Phase.Visit && r.Gold==gold && r.Runes==runes,"Service restrictions");
 }
-var sample=new Run(false,new Random(4));
+int[] weights=[7,7,7,6,6,6,6,5,5,5,5,5,5,5,5,4,4,3,3,1];
+Check(Enumerable.Range(0,100).Select(Run.D20).SequenceEqual(
+    weights.SelectMany((weight,i)=>Enumerable.Repeat(i+1,weight))),"Weighted d20 odds");
+for(int ticket=0;ticket<100;ticket++)
+{
+    var rng=new CheckRandom(8);
+    var r=new Run(false,rng);
+    Visit(r,Stop.Trader);
+    r.EnterRound();
+    int[] values=Enumerable.Range(0,4).Select(r.Value).ToArray();
+    int expected=Run.D20(ticket),baseHit=r.Incoming;
+    rng.Ticket=ticket;
+    r.Roll();
+    Check(r.Die==expected && r.Mana==(expected<8?3:expected<16?4:5),"Turn roll");
+    Check(r.Steps==(expected is >=3 and <=5?2:3),"Slow affects movement");
+    int change=expected<=2?-2:expected==20?2:0;
+    for(int i=0;i<4;i++)
+        Check(r.Value(i)==values[i]+(i==2?0:change),"Attack modifier and Guard immunity");
+    int incoming=baseHit-(expected is >=16 and <=19?1:0);
+    Check(r.Incoming==incoming,"Shaken damage preview");
+    r.Play(3,0);
+    Check(r.Accuracy==expected,"Weighted attack roll");
+    int hp=r.Hp;
+    r.EndTurn();
+    Check(r.Hp==hp-incoming && r.Effect==TurnEffect.None && r.Value(3)==values[3],"Turn effect expires");
+}
+// Rain and Weakened stack. An independent, successful attack must still deal at least 1.
+foreach(int damage in new[]{1,2,6})
+{
+    var rng=new CheckRandom(8);
+    var r=new Run(false,rng);
+    int trader=Array.FindIndex(r.Map.Routes,route=>route.Stop==Stop.Trader);
+    r.Map.Routes[trader]=r.Map.Routes[trader] with {Weather=Weather.Rain};
+    Visit(r,Stop.Trader);
+    r.EnterRound();
+    rng.Ticket=0;
+    r.Roll();
+    rng.Ticket=50;
+    rng.FireDie=damage;
+    r.Play(1);
+    Check(r.Effect==TurnEffect.Weakened && r.Value(1)==-1 && r.LastAmount==Math.Max(1,damage-1),
+        "Weakened Firestorm in rain");
+}
+var sample=new Run(false,new CheckRandom(4){Ticket=60});
 Visit(sample,Stop.Trader);
 sample.Buy(0);
 int balance=sample.Gold;
@@ -127,7 +170,7 @@ foreach(bool mage in new[]{false,true})
             if(r.Accuracy==20) crits++;
             if(r.Accuracy is >=1 and <=3) { misses++; Check(r.LastAmount==0,"Miss"); }
             else Check(r.DamageRoll>=1 && r.DamageRoll<=Run.Sides(card) &&
-                       r.LastAmount==r.DamageRoll*(r.Accuracy==20?2:1)+bonus,"Damage calculation");
+                       r.LastAmount==Math.Max(1,r.DamageRoll*(r.Accuracy==20?2:1)+bonus),"Damage calculation");
         }
         Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Round==10),"Terminal state");
         if(r.Phase==Phase.Won) wins++;
@@ -137,3 +180,11 @@ foreach(bool mage in new[]{false,true})
 }
 Check(crits>0 && misses>0 && goblins>0 && dice.Count==4,"Random event coverage");
 Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Critical hits: {crits}; misses: {misses}; goblins: {goblins}.");
+
+sealed class CheckRandom(int seed):Random(seed)
+{
+    public int? Ticket;
+    public int? FireDie;
+    public override int Next(int min,int max) => min==1 && max==7 && FireDie.HasValue ? FireDie.Value : base.Next(min,max);
+    public override int Next(int maxValue) => maxValue==100 && Ticket.HasValue ? Ticket.Value : base.Next(maxValue);
+}

@@ -48,6 +48,8 @@ public partial class Battle
         backView=false;
         facing=1;
         skill=target=focus=0;
+        hoveredCard=-1;
+        Array.Clear(lift);
         buttons.Clear();
     }
     void Notice(string text) { notice=text; noticeTime=1.85f; }
@@ -117,6 +119,7 @@ public partial class Battle
     }
     void UpdateField(float delta)
     {
+        if(BattleActive) UpdateHand(delta);
         noticeTime-=delta;
         inspectTime-=delta;
         moving-=delta;
@@ -339,7 +342,7 @@ public partial class Battle
                 if(game.Threat(f))
                 {
                     Dot(p.X+31,p.Y-31,15,"992342");
-                    Label($"{f.Power}",p.X+31,p.Y-31,18);
+                    Label($"{game.EnemyPower(f)}",p.X+31,p.Y-31,18);
                 }
                 if(!walking && mark && !hurt) Pointer(p.X,p.Y-59+S(clock*4)*3,Gold);
             }

@@ -198,11 +198,9 @@ public partial class Battle
         else if(lesson>=0) Tutorial();
     }
 
-    string SkillDetail(int i)
-    {
-        string aim=i switch {0=>"Adjacent",1=>"All within 4 tiles",2=>"Block",_=>"7 tiles"};
-        return $"{Run.Card(i)}   •   d{Run.Sides(i)} + {game.Value(i)}   •   {aim}";
-    }
+    static string Aim(int i) => i switch {0=>"Adjacent",1=>"All within 4 tiles",2=>"Block",_=>"7 tiles"};
+    string SkillDice(int i) => $"d{Run.Sides(i)}{game.Value(i):+0;−0;+0}";
+    string SkillDetail(int i) => $"{Run.Card(i)}   •   {SkillDice(i)}   •   {Aim(i)}";
 
     static readonly string[] CardSky=["3b507a","762c3c","21486a","4d3074"];
     static readonly string[] CardLight=["ffd981","ff7536","5edaff","c589ff"];
@@ -238,62 +236,114 @@ public partial class Battle
         Icon(n,0,52,60);
     }
 
-    int ActionHand(bool roll)
+    const int HandSize=4;
+    readonly float[] lift=new float[HandSize];
+    int hoveredCard=-1;
+    Vector2 cardPointer;
+
+    // Draw and pick in the same local coordinates. The top card gets first refusal.
+    static Transform2D CardPose(int i,float t)
     {
-        int preview=-1;
-        for(int i=0;i<4;i++)
-        {
-            int n=i;
-            float x=549+114*i;
-            bool ready=game.CanPlay(i),selected=ready && skill==i;
-            // Keep the click area fixed when a card lifts, so hovering cannot move it away.
-            bool hot=Hot(x-56,663,112,144,()=>{if(roll) Notice("Roll for mana first.");else Select(n);});
-            if(hot) preview=i;
-            float top=hot?665:selected?667:i is 0 or 3?674:670;
-            float angle=hot || selected ? 0 : Mathf.DegToRad((i-1.5f)*2.6f);
-            DrawSetTransform(V(x,top+62)-V(0,62).Rotated(angle),angle);
-            string edge=selected?"ffe290":hot?Cream:ready?Brass:Rim;
-            Panel(-52,4,104,124,"080a19b0","080a1977",9);
-            Panel(-52,0,104,124,selected?"a16434":Ink,edge,9);
-            CardArt(n);
-            if(!ready) Box(-46,6,92,84,"10132c95");
-            Panel(-47,87,94,31,selected?"f9d78c":"19182f",edge,5);
-            Label(Run.Card(i),0,102,20,selected?"32192a":ready?Cream:Pale,false,86);
-            Line(-45,6,45,6,edge);
-            Diamond(0,87,5,edge);
-            Diamond(0,87,3,CardLight[i]);
-            string key=KeyName(6+i);
-            float w=Math.Clamp(body.GetStringSize(key,fontSize:16).X+10,28,62);
-            Panel(-49,3,w,24,Ink,edge,5);
-            Label(key,-49+w/2,15,16,Cream,false,w-4);
-            Dot(34,17,15,Ink);
-            Dot(34,17,13,ready?Blue:Rim);
-            Dot(34,17,11,ready?"2456a0":"30334c");
-            Label($"{Run.Cost(i)}",34,17,18);
-            DrawSetTransform(Vector2.Zero);
-        }
-        return preview;
+        float offset=i-1.5f;
+        float angle=Mathf.DegToRad(offset*8)*(1-t);
+        float scale=1+t*.26f;
+        float x=720+offset*80;
+        float y=Mathf.Lerp(731+offset*offset*4,625+62*scale,t);
+        return new Transform2D(angle,V(x,y)-V(0,62*scale).Rotated(angle)).ScaledLocal(V(scale,scale));
     }
+
+    static float CardHeight(float t) => 124+18*t;
+    static bool OverCard(int i,float t,Vector2 mouse)
+    {
+        var local=CardPose(i,t).AffineInverse()*mouse;
+        return Math.Abs(local.X)<=52 && local.Y>=0 && local.Y<=CardHeight(t);
+    }
+
+    int CardAt(Vector2 mouse)
+    {
+        if(mouse.Y<621 || !BattleActive || MenuInput || rolling>0) return -1;
+        // Keep the original corner under the pointer active as the card straightens.
+        if(hoveredCard>=0 && (OverCard(hoveredCard,lift[hoveredCard],mouse) ||
+            OverCard(hoveredCard,0,mouse))) return hoveredCard;
+        for(int i=HandSize-1;i>=0;i--)
+            if(OverCard(i,lift[i],mouse)) return i;
+        return -1;
+    }
+
+    void UpdateHand(float delta)
+    {
+        hoveredCard=usingPad ? -1 : CardAt(cardPointer);
+        for(int i=0;i<HandSize;i++)
+            lift[i]=Mathf.MoveToward(lift[i],i==hoveredCard?1:0,delta*8);
+    }
+
+    void DrawCard(int i)
+    {
+        float t=lift[i];
+        bool hot=i==hoveredCard,ready=game.CanPlay(i),selected=ready && skill==i;
+        DrawSetTransformMatrix(CardPose(i,t));
+        string edge=hot?Cream:selected?"ffe290":ready?Brass:Rim;
+        float h=CardHeight(t);
+        if(hot) Panel(-55,-3,110,h+6,"ffbe4833","ffda7980",11);
+        Panel(-52,4,104,h,"080a19b0","080a1977",9);
+        Panel(-52,0,104,h,selected?"a16434":Ink,edge,9);
+        CardArt(i);
+        if(!ready) Box(-46,6,92,84,"10132c95");
+        float divider=87-7*t;
+        Panel(-47,divider,94,h-6-divider,selected?"f9d78c":"19182f",edge,5);
+        // The next card covers part of the right edge in the resting fan.
+        float inset=i==HandSize-1?0:14*(1-t);
+        Label(Run.Card(i),-inset,divider+15,19,selected?"32192a":ready?Cream:Pale,false,86-inset*2);
+        if(t>.85f)
+        {
+            string stat=i==2?"block":"damage";
+            Label($"{SkillDice(i)} {stat}",0,112,14,selected?"32192a":Gold,false,88);
+            Label(i==2?"Once per turn":Aim(i),0,127,14,selected?"32192a":Pale,false,88);
+        }
+        Line(-45,6,45,6,edge);
+        Diamond(0,divider,5,edge);
+        Diamond(0,divider,3,CardLight[i]);
+        string key=KeyName(6+i);
+        float w=Math.Clamp(body.GetStringSize(key,fontSize:16).X+10,26,42+20*t);
+        Panel(-49,3,w,24,Ink,edge,5);
+        Label(key,-49+w/2,15,16,Cream,false,w-4);
+        float cost=34-inset*1.6f;
+        Dot(cost,17,15,Ink);
+        Dot(cost,17,13,ready?Blue:Rim);
+        Dot(cost,17,11,ready?"2456a0":"30334c");
+        Label($"{Run.Cost(i)}",cost,17,18);
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    string EffectColor => game.Effect switch {
+        TurnEffect.Weakened or TurnEffect.Slowed => Red,
+        TurnEffect.Empowered => Gold,
+        _ => Mint
+    };
 
     void CombatHud(bool forecast)
     {
         bool roll=game.Phase==Phase.Roll;
-        int preview=ActionHand(roll);
+        for(int i=0;i<HandSize;i++) if(i!=hoveredCard) DrawCard(i);
+        if(hoveredCard>=0) DrawCard(hoveredCard);
         bool turn=Hot(1160,685,244,93,()=>{if(roll) Roll();else End();});
         Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
-        FieldDie(1209,732,turn);
+        if(rolling<=0) FieldDie(DieHome.X,DieHome.Y,turn);
+        else Dot(DieHome.X,DieHome.Y,42,Ink);
         Label(rolling>0?"Rolling…":roll?"Roll":"End turn",1317,722,21,"32192a",true);
-        Label(KeyName(roll?13:5),1317,746,17,"32192a",false,129);
-        if(noticeTime>0) Caption(notice,643,Gold);
-        else if(flash>-.7f && game.Result.Length>0) Caption(game.Result,643,Gold);
-        else if(preview>=0) Caption(SkillDetail(preview),643,Cream);
-        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,643,Gold);
-        else if(!roll && usingPad) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
+        Label(KeyName(roll || rolling>0?13:5),1317,746,17,"32192a",false,129);
+        if(rolling>0) return;
+        if(game.Effect!=TurnEffect.None) Caption(game.EffectText,658,EffectColor,1278,295);
+        bool raised=hoveredCard>=0 || Array.Exists(lift,t=>t>0);
+        float cx=raised?270:720,cy=raised?725:643;
+        if(noticeTime>0) Caption(notice,cy,Gold,cx,490);
+        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,cy,Gold,cx,490);
+        else if(!roll && usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
         if(forecast) return;
         if(inspected>=0 || (inspectTime>0 && !roll))
         {
             var f=game.Foes[inspected>=0?inspected:target];
-            Caption($"{f.Name}   •   Attack {f.Power}   •   Range {f.Reach}   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
+            Caption($"{f.Name}   •   Attack {game.EnemyPower(f)}   •   Range {f.Reach}   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
         }
         else if(lesson>=0) Tutorial();
     }

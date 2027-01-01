@@ -150,9 +150,10 @@ public partial class Battle
             (string title,string note)[] tips=[
                 ("The crossing","Walk to a landmark and interact. M shows routes. Move at most one lane per bell."),
                 ("Travel","Trader: buy gear. Forge: improve skills. Other crossings offer risks or rewards."),
-                ("Movement","Use WASD, click mint dots or use the left stick. Each combat turn allows 3 steps."),
-                ("Roll","1–7 gives 3 mana. 8–15 gives 4. 16–20 gives 5. A 20 adds 2 attack damage."),
-                ("Attacks","A d20 of 4+ hits. A 20 doubles the damage die. Guard always works."),
+                ("Movement","Use WASD, click mint dots or use the left stick. Move up to 3 steps per turn."),
+                ("Turn roll","1–7: 3 mana. 8–15: 4 mana. 16–20: 5 mana. Both d20s favor lower rolls."),
+                ("This turn","1–2: −2 damage. 3–5: −1 step. 16–19: −1 attack per foe. 20: +2 damage."),
+                ("Attacks","4+ hits. A 20 (1% chance) doubles the damage die. Guard always works."),
                 ("Targeting","Click an enemy or cycle targets. Strike and Bolt need a target. Range includes diagonals."),
                 ("Defense","Red numbers mark attackers. Orange on your HP bar shows the damage you’ll take."),
                 ("Weather","Sun: +2 fire. Rain: −2 fire, +3 Bolt. Frost: +4 Guard. Storm: +2 Strike, −2 Guard."),
@@ -161,7 +162,7 @@ public partial class Battle
             ];
             for(int i=0;i<tips.Length;i++)
             {
-                int y=165+i*51;
+                int y=158+i*47;
                 Text(tips[i].title,252,y,21,Gold);
                 Text(tips[i].note,428,y,21,Cream,false,false,755);
             }

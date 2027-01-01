@@ -47,6 +47,7 @@ public partial class Battle : Node2D
 		LoadControls();
 		if (!testing)
 		{
+			GetWindow().MouseExited+=()=>cardPointer=Vector2.Zero;
 			try
 			{
 				var prefs=Preferences.Read(ProjectSettings.GlobalizePath(Profile));
@@ -106,7 +107,8 @@ public partial class Battle : Node2D
 	void Roll()
 	{
 		if (!CanInteract || game.Phase != Phase.Roll) return;
-		rolling = .66f;
+		rolling = RollDuration;
+		noticeTime=0;
 		Sound(160);
 	}
 	void Cast(int card, int victim = -1)
@@ -189,15 +191,28 @@ public partial class Battle : Node2D
 			if (input is InputEventMouseButton {Pressed:true} or InputEventKey {Pressed:true} or InputEventJoypadButton {Pressed:true}) skipIntro=true;
 			return;
 		}
+		if(input is InputEventMouse pointer) cardPointer=pointer.Position;
 		if (rolling > 0) return;
 		if(binding>=0) { CaptureBinding(input); return; }
-		if(input is InputEventMouseMotion motion && motion.Relative.LengthSquared()>0) usingPad=false;
+		if(input is InputEventMouseMotion motion && motion.Relative.LengthSquared()>0)
+		{
+			usingPad=false;
+			controller=false;
+		}
 		if (input is InputEventMouseButton { Pressed:true } mouse)
 		{
 			usingPad=false;
 			controller=false;
 			if (mouse.ButtonIndex == MouseButton.Right) { Back(); return; }
 			if (mouse.ButtonIndex != MouseButton.Left) return;
+			int card=CardAt(mouse.Position);
+			if(card>=0)
+			{
+				Sound(510);
+				if(game.Phase==Phase.Roll) Notice("Roll for mana first.");
+				else Select(card);
+				return;
+			}
 			for (int i=buttons.Count-1; i>=0; i--)
 				if (buttons[i].box.HasPoint(mouse.Position))
 				{
@@ -216,21 +231,7 @@ public partial class Battle : Node2D
 		else UpdateScore((float)delta);
 		flash -= (float)delta;
 		recoil -= (float)delta;
-		if (rolling > 0)
-		{
-			int tick = (int)(rolling*12);
-			rolling -= (float)delta;
-			if (rolling <= 0)
-			{
-				game.Roll();
-				if(lesson>=0) lesson=2;
-				if(game.Die==20) Notice("Natural 20!  +2 attack damage this turn.");
-				else noticeTime=0;
-				NextTarget(0);
-				Sound(760);
-			}
-			else if (tick != (int)(rolling*12)) Sound(120+tick*19);
-		}
+		if (rolling > 0) AdvanceRoll((float)delta);
 		if(stage==Stage.Playing && sheet==Sheet.None) UpdateField((float)delta);
 		QueueRedraw();
 	}
@@ -256,7 +257,7 @@ public partial class Battle : Node2D
 			focus=Math.Clamp(focus,0,buttons.Count-1);
 			DrawRect(buttons[focus].box.Grow(5),C(Mint),false,3);
 		}
-		Input.SetDefaultCursorShape(rolling <= 0 && buttons.Any(b => b.box.HasPoint(mouse))
+		Input.SetDefaultCursorShape(rolling <= 0 && (CardAt(mouse)>=0 || buttons.Any(b => b.box.HasPoint(mouse)))
 			? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
 	}
 	void Board()
@@ -265,7 +266,11 @@ public partial class Battle : Node2D
 		else Arena();
 		if (BattleActive || game.Phase==Phase.Travel)
 		{
-			if(sheet==Sheet.None) FieldHud();
+			if(sheet==Sheet.None)
+			{
+				FieldHud();
+				if(rolling>0) RollAnimation();
+			}
 		}
 		else
 		{
