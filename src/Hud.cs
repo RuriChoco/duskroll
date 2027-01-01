@@ -99,6 +99,7 @@ public partial class Battle
         float filled=w*game.Hp/(float)game.MaxHp;
         float atRisk=Exploring?0:Math.Min(filled,w*game.Incoming/(float)game.MaxHp);
         Box(x,39,w,23,"481e34");
+        if(!reducedMotion && healthTrail>game.Hp) Box(x,39,w*healthTrail/game.MaxHp,23,"ffdfad");
         Box(x,39,filled,23,"c53955");
         Box(x,39,filled,4,"f96975");
         if(atRisk>0) Box(x+filled-atRisk,39,atRisk,23,"f59255");
@@ -242,18 +243,32 @@ public partial class Battle
     Vector2 cardPointer;
 
     // Draw and pick in the same local coordinates. The top card gets first refusal.
-    static Transform2D CardPose(int i,float t)
+    Transform2D CardPose(int i,float t)
     {
         float offset=i-1.5f;
         float angle=Mathf.DegToRad(offset*8)*(1-t);
         float scale=1+t*.26f;
         float x=720+offset*80;
         float y=Mathf.Lerp(731+offset*offset*4,625+62*scale,t);
+        if(!reducedMotion)
+        {
+            float deal=Mathf.SmoothStep(i*.045f,i*.045f+.25f,sceneTime);
+            y+=114*(1-deal);
+            x=Mathf.Lerp(720,x,deal);
+            angle*=deal;
+            if(animating && !replying && effect==i)
+            {
+                float play=S(progress*Math.PI);
+                y-=play*28;
+                angle*=1-play;
+                scale+=.11f*play;
+            }
+        }
         return new Transform2D(angle,V(x,y)-V(0,62*scale).Rotated(angle)).ScaledLocal(V(scale,scale));
     }
 
     static float CardHeight(float t) => 124+18*t;
-    static bool OverCard(int i,float t,Vector2 mouse)
+    bool OverCard(int i,float t,Vector2 mouse)
     {
         var local=CardPose(i,t).AffineInverse()*mouse;
         return Math.Abs(local.X)<=52 && local.Y>=0 && local.Y<=CardHeight(t);
@@ -282,13 +297,14 @@ public partial class Battle
         float t=lift[i];
         bool hot=i==hoveredCard,ready=game.CanPlay(i),selected=ready && skill==i;
         DrawSetTransformMatrix(CardPose(i,t));
-        string edge=hot?Cream:selected?"ffe290":ready?Brass:Rim;
+        bool played=animating && !replying && effect==i;
+        string edge=hot?Cream:played?CardLight[i]:selected?"ffe290":ready?Brass:Rim;
         float h=CardHeight(t);
-        if(hot) Panel(-55,-3,110,h+6,"ffbe4833","ffda7980",11);
+        if(hot || played) Panel(-55,-3,110,h+6,"ffbe4833","ffda7980",11);
         Panel(-52,4,104,h,"080a19b0","080a1977",9);
         Panel(-52,0,104,h,selected?"a16434":Ink,edge,9);
         CardArt(i);
-        if(!ready) Box(-46,6,92,84,"10132c95");
+        if(!ready && !played) Box(-46,6,92,84,"10132c95");
         float divider=87-7*t;
         Panel(-47,divider,94,h-6-divider,selected?"f9d78c":"19182f",edge,5);
         // The next card covers part of the right edge in the resting fan.
@@ -338,8 +354,9 @@ public partial class Battle
     void CombatHud(bool forecast)
     {
         bool roll=game.Phase==Phase.Roll;
-        for(int i=0;i<HandSize;i++) if(i!=hoveredCard) DrawCard(i);
-        if(hoveredCard>=0) DrawCard(hoveredCard);
+        int front=animating && !replying?effect:hoveredCard;
+        for(int i=0;i<HandSize;i++) if(i!=front) DrawCard(i);
+        if(front>=0) DrawCard(front);
         bool turn=Hot(1160,685,244,93,()=>{if(roll) Roll();else End();});
         Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
         if(rolling<=0) FieldDie(DieHome.X,DieHome.Y,turn);

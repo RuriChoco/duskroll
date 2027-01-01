@@ -7,9 +7,13 @@ static void Check(bool condition,string label)
 string profile=Path.GetTempFileName();
 try
 {
-    var saved=new Preferences(true,false,true,true);
+    var saved=new Preferences(true,false,true,true,true);
     saved.Write(profile);
     Check(Preferences.Read(profile)==saved,"Preferences round trip");
+    File.WriteAllText(profile,"[player]\nmage=true\n[audio]\nmute=false\nmusic_off=true\nskip_tutorial=true\n");
+    Check(Preferences.Read(profile)==new Preferences(true,false,true,true),"Four-flag profile migration");
+    File.AppendAllText(profile,"reduced_motion=invalid\n");
+    Check(Preferences.Read(profile)==default,"Invalid motion preference");
     File.WriteAllText(profile,"[player]\r\n\r\nmage=true\r\n\r\n[audio]\r\n\r\nmute=false\r\n");
     Check(Preferences.Read(profile)==new Preferences(true,false,false,false),"Legacy migration");
     foreach(string contents in new[]{"",new string('X',1024),"[player]\nmage=true\n[audio]\nmute=false\ngold=1234",

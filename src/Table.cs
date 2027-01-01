@@ -63,22 +63,45 @@ public partial class Battle
             Diamond(x+15,cy,4,"a95d32");Diamond(x+w-15,cy,4,"a95d32");
         }
         Label(text,cx,cy-1,size,!enabled ? "888299" : primary ? "32192a" : Cream,true,w-34);
+        if(enabled && (lit || usingPad && MenuInput && focus==buttons.Count-1))
+        {
+            float dx=w*.5f-13+(reducedMotion?0:3*S(clock*6));
+            Diamond(cx-dx,cy,4,primary?"953d29":Gold);
+            Diamond(cx+dx,cy,4,primary?"953d29":Gold);
+        }
     }
     void Background()
     {
         DrawTextureRect(art["vale"],new(0,0,1440,810),false);
+        ValeLights(0);
         Motes(Weather.Sunny);
     }
     void Motes(Weather sky)
     {
-        for (int i=0;i<76;i++)
+        for (int i=0;i<(reducedMotion?24:76);i++)
         {
-            float x = (i*181)%1440 + S(clock+i)*11;
-            float y = (float)((i*233 + clock*(sky==Weather.Sunny ? -12 : 55)+810000)%810);
+            double time=clock*(reducedMotion?.38:1);
+            float x = (i*181)%1440 + S(time*1.4+i)*14;
+            float y = (float)((i*233 + time*(sky==Weather.Sunny ? -12 : sky==Weather.Frost?42:334)+810000)%810);
             if (sky is Weather.Rain or Weather.Storm)
-                Line(x,y,x-5,y+16,"c0eaff77");
+            {
+                x=(float)((x+1440-y*.3)%1440);
+                Line(x,y,x-6,y+20,"c0eaff77");
+                float t=(float)((time*1.8+i*.37)%1);
+                if(i%3==0 && t<.35f)
+                {
+                    LocalSpace(V(266+(i*127)%920,235+(i*211)%360),0,V(1,.36f));
+                    DrawArc(Vector2.Zero,2+32*t,0,Mathf.Tau,16,new Color(C(Blue),.55f-t*1.5f),2);
+                    WorldSpace();
+                }
+            }
             else
-                DrawRect(new(x,y,3,3),new Color(C(sky==Weather.Sunny ? "ffdf8a" : "e7faff"),.55f+.42f*S(clock*2+i)));
+            {
+                float glow=.55f+.42f*S(time*2+i);
+                if(sky==Weather.Sunny && i%5==0) DrawCircle(V(x,y),8,new Color(C(Gold),glow*.17f));
+                if(sky==Weather.Frost && i%6==0) Diamond(x,y,3+glow*2,"e7faff99");
+                else DrawRect(new(x,y,3,3),new Color(C(sky==Weather.Sunny ? "ffdf8a" : "e7faff"),glow));
+            }
         }
     }
 }

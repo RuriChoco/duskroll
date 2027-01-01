@@ -91,7 +91,7 @@ public partial class Battle
             var p=V(720,336)+V(102+12*S(clock*3+i),0).Rotated(i*Mathf.Tau/12+(float)clock*.45f);
             Diamond(p.X,p.Y,i%3==0?5:2,Gold);
         }
-        DrawSetTransform(V(720,336),Mathf.Pow(1-t,3)*-Mathf.Tau);
+        DrawSetTransform(V(720,336),reducedMotion?0:Mathf.Pow(1-t,3)*-Mathf.Tau);
         Sprite("logo",0,0,76+t*58);
         DrawSetTransform(Vector2.Zero);
         Label("Duskroll",720,493,46,Gold,true);
@@ -117,17 +117,18 @@ public partial class Battle
     void MainMenu()
     {
         Corners();
-        float rise=S(clock*1.65)*4;
+        float rise=reducedMotion?0:S(clock*1.65)*4;
         Sprite("logo",720,71+rise,74);
         Rule(560,75,186,Gold);
         Rule(880,75,186,Gold);
         for(int i=0;i<8;i++)
         {
-            var p=V(720,72+rise)+V(50+S(clock*2+i)*5,0).Rotated(i*Mathf.Tau/8);
+            var p=V(720,72+rise)+V(50+S(clock*2+i)*5,0).Rotated(i*Mathf.Tau/8+(reducedMotion?0:(float)clock*.4f));
             Diamond(p.X,p.Y,i%2==0?3:1.5f,Gold);
         }
-        Label("DUSKROLL",720,172,102,"22142f",true);
-        Label("DUSKROLL",720,166,102,"ffe2a1",true);
+        float drop=reducedMotion?0:9*(1-Mathf.SmoothStep(0,.42f,sceneTime));
+        Label("DUSKROLL",720,172-drop,102,"22142f",true);
+        Label("DUSKROLL",720,166-drop,102,"ffe2a1",true);
         Panel(568,233,304,41,"19132ddf",Brass,17);
         Label("The Tenth Bell",720,253,22,Cream,true);
         Diamond(576,253,6,Gold);Diamond(864,253,6,Gold);
@@ -142,6 +143,7 @@ public partial class Battle
         // Lower the camera to the crossing. The boat drifts downstream after the win.
         Box(0,0,1440,810,"0d0c20");
         DrawTextureRect(art["vale"],new(0,-222,1440,810),false);
+        ValeLights(-222);
         for(int i=0;i<80;i++)
         {
             DrawRect(new(0,3*i,1440,3),new Color(.043f,.04f,.12f,.88f*(1-i/80f)));
@@ -176,9 +178,10 @@ public partial class Battle
     }
     void Ferry(bool ending)
     {
-        float x=678+S(clock*.7)*5+(ending?48:0);
-        float y=317+S(clock*1.8)*3;
-        DrawSetTransform(V(Mathf.Round(x),Mathf.Round(y)),0,V(3,3));
+        float x=678+(reducedMotion?0:S(clock*.7)*5)+(ending?48:0);
+        float y=317+(reducedMotion?0:S(clock*1.8)*3);
+        if(ending && !reducedMotion) x+=Mathf.SmoothStep(0,9,sceneTime)*238;
+        DrawSetTransform(V(Mathf.Round(x),Mathf.Round(y)),reducedMotion?0:.031f*S(clock*1.4),V(3,3));
         const string wood="291633";
         for(int row=0;row<6;row++)
             Box(-27+row,row,54-row*2,1,wood);
@@ -195,14 +198,14 @@ public partial class Battle
         Box(-16,-13,25,2,"643650");
         Box(-16,-14,25,1,"ec955c");
         Box(-12,-28,2,16,wood);
-        Box(-21,-27,10,3,"b13955");
-        Box(-23,-26,5,3,"b13955");
+        for(int i=0;i<12;i++)
+            Box(-12-i,-27+Mathf.Round(S(clock*5-i*.56)*i*.16f),1,3,i%4==0?"cf5160":"b13955");
         Box(17,-20,1,20,wood);
         Box(16,-20,7,1,wood);
         Box(21,-19,1,4,wood);
         Box(19,-16,5,6,wood);
         Box(20,-15,3,4,"ffef99");
-        Dot(21,-13,7,"ffc05236");
+        Dot(21,-13,7+S(clock*6),"ffc05236");
         Dot(21,-13,5,"ffde632d");
         for(int i=0;i<6;i++)
             Box(17+Mathf.Round(S(clock*2+i)*3),7+2*i,7-i,1,"ffc674aa");
@@ -217,9 +220,12 @@ public partial class Battle
     }
     void Options()
     {
-        Window("Settings",700,628);
-        Text("All audio",460,324,25);
-        Button(872,324,215,52,mute?"Muted":"On",ToggleMute);
+        Window("Settings",700,702);
+        Text("All audio",460,227,25);
+        Button(872,227,215,52,mute?"Muted":"On",ToggleMute);
+        Text("Motion",460,315,25);
+        Button(872,315,215,52,reducedMotion?"Reduced":"Full",()=>{reducedMotion=!reducedMotion; Save();});
+        Label("Reduced keeps the camera still and softens effects.",720,361,18,Pale);
         Text("Soundtrack",460,408,25);
         Button(872,408,215,52,noMusic?"Off":"On",()=>{noMusic=!noMusic; Save();});
         Text("New game tutorial",460,492,25);

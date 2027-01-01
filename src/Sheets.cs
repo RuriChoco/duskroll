@@ -44,8 +44,9 @@ public partial class Battle
                 Icon(i,420,y,56);
                 Text(Run.Card(i),476,y,22,Cream,true);
                 Text($"+{game.Upgrades[i]} power",684,y,21,Blue);
-                Button(962,y,186,48,"Craft",()=>game.Forge(n),false,game.Runes>0);
+                Button(962,y,186,48,"Craft",()=>Craft(n,V(420,y)),false,game.Runes>0);
             }
+            ForgeSparks();
             Label("Each attempt consumes 1 rune. Success chance: 75% for +1 power.",720,552,20,Pale);
         }
         else
@@ -64,7 +65,9 @@ public partial class Battle
     void Camp()
     {
         Window($"Bell {game.Round} rings",865,506);
-        Sprite("logo",720,315,92);
+        Celebration();
+        float bounce=reducedMotion?0:Math.Abs(S(sceneTime*10))*Math.Max(0,1-sceneTime)*21;
+        Sprite("logo",720,315-bounce,92);
         Label(game.Reward,720,378,24,Gold);
         Label(game.Find,720,418,22,Blue,false,792);
         Label($"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,458,22,Mint);
@@ -193,6 +196,11 @@ public partial class Battle
             bool past=game.Lane(wave)==lane && game.Lane(wave+1)==next;
             bool possible=game.Lane(wave)==lane && wave==game.Round-1;
             Line(150+(wave-1)*126,278+lane*133,150+wave*126,278+next*133,past?Gold:possible?Mint:"50445d",past?4:2);
+            if((past || possible) && !reducedMotion)
+            {
+                float t=(float)((clock*.84+wave*.25)%1);
+                Diamond(150+(wave-1+t)*126,278+Mathf.Lerp(lane,next,t)*133,5,Cream);
+            }
         }
         for(int wave=1;wave<=10;wave++)
         {

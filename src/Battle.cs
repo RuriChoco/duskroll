@@ -12,7 +12,7 @@ public partial class Battle : Node2D
 	Sheet sheet;
 	Stage stage = Stage.Loading;
 	Run game = new();
-	bool unlocked, mute, noMusic, skipTutorial, testing;
+	bool unlocked, mute, noMusic, skipTutorial, testing, reducedMotion;
 	int lesson = -1;
 	double clock;
 	float rolling, flash;
@@ -50,7 +50,7 @@ public partial class Battle : Node2D
 			try
 			{
 				var prefs=Preferences.Read(ProjectSettings.GlobalizePath(Profile));
-				(unlocked,mute,noMusic,skipTutorial) = (prefs.Mage,prefs.Muted,prefs.NoMusic,prefs.SkipTutorial);
+				(unlocked,mute,noMusic,skipTutorial,reducedMotion) = prefs;
 			}
 			catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
 			{
@@ -64,7 +64,7 @@ public partial class Battle : Node2D
 		if (testing) return;
 		try
 		{
-			new Preferences(unlocked,mute,noMusic,skipTutorial).Write(ProjectSettings.GlobalizePath(Profile));
+			new Preferences(unlocked,mute,noMusic,skipTutorial,reducedMotion).Write(ProjectSettings.GlobalizePath(Profile));
 		}
 		catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
 		{
@@ -219,6 +219,7 @@ public partial class Battle : Node2D
 		if (rolling > 0) AdvanceRoll((float)delta);
 		else if(animating) AdvanceMotion((float)delta);
 		if(stage==Stage.Playing && sheet==Sheet.None) UpdateField((float)delta);
+		UpdatePresentation((float)delta);
 		QueueRedraw();
 	}
 	public override void _Draw()
@@ -249,7 +250,14 @@ public partial class Battle : Node2D
 	void Board()
 	{
 		if (game.Phase is Phase.Travel or Phase.Visit) Forest();
-		else Arena();
+		else
+		{
+			worldLens=BattleCamera();
+			DrawSetTransformMatrix(worldLens);
+			Arena();
+			worldLens=Transform2D.Identity;
+			DrawSetTransformMatrix(worldLens);
+		}
 		if (BattleActive || game.Phase==Phase.Travel)
 		{
 			if(sheet==Sheet.None)

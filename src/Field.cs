@@ -10,17 +10,10 @@ public partial class Battle
     readonly Queue<Cell> path=new();
     readonly HashSet<Cell> reachable=new();
     (Cell pos,int steps,int turn,int mana) reachKey;
-    readonly Dictionary<Cell,Vector2> oldFoes=new();
     readonly Cell[] starts=new Cell[3];
     void BeginEnemyMove()
     {
         for(int i=0;i<game.Foes.Length;i++) starts[i]=game.Foes[i].Place;
-    }
-    void AnimateEnemies()
-    {
-        oldFoes.Clear();
-        for(int i=0;i<game.Foes.Length;i++)
-            if(game.Foes[i].Alive) oldFoes[game.Foes[i].Place]=Grid(Point(starts[i]));
     }
     Vector2 walker;
     Cell origin;
@@ -32,15 +25,21 @@ public partial class Battle
     static readonly string[] StopColors=[Gold,"ff9c71",Mint,"ffe083",Red];
     bool Exploring => game.Phase is Phase.Travel or Phase.Visit;
     static Vector2 Point(Cell p) => V(p.X,p.Y);
-    float CamX => Mathf.Clamp(walker.X,10,20);
-    float CamY => Mathf.Clamp(walker.Y-3.45f,6.5f,10.15f);
+    float CamX => Mathf.Clamp(follow.X,10,20);
+    float CamY => Mathf.Clamp(follow.Y-3.45f,6.5f,10.15f);
     Vector2 World(Vector2 p) => V(Mathf.Round(720+(p.X-CamX)*72),Mathf.Round(382+(p.Y-CamY)*56));
     static Vector2 Grid(Vector2 p) => V(250+94*p.X,212+74*p.Y);
     void ResetField()
     {
-        walker=Point(game.Hero);
+        walker=follow=stepFrom=Point(game.Hero);
+        travelled=0;
+        stepTime=1;
+        foot=0;
+        strikePattern=0;
+        craftTime=0;
+        healthTrail=game.Hp;
+        Array.Clear(prints);
         path.Clear();
-        oldFoes.Clear();
         reachable.Clear();
         reachKey=default;
         moving=noticeTime=inspectTime=flash=0;
@@ -128,7 +127,12 @@ public partial class Battle
         var pos=Point(game.Hero);
         if(walker!=pos)
         {
-            walker=walker.MoveToward(pos,delta*(Exploring?6.8f:9f));
+            float prev=stepTime;
+            stepTime=Math.Min(1,stepTime+delta*(Exploring?6.8f:9));
+            float t=Mathf.Lerp(stepTime,Mathf.SmoothStep(0,1,stepTime),Exploring?.22f:.63f);
+            walker=stepTime>=1?pos:stepFrom.Lerp(pos,t);
+            travelled+=stepTime-prev;
+            if(stepTime>=1) LeavePrint(pos);
             return;
         }
         if(!CanInteract || game.Phase is not (Phase.Travel or Phase.Play)) return;
@@ -138,6 +142,9 @@ public partial class Battle
         Cell to=direction>=0 ? game.Hero+Cell.Directions[direction] : path.Dequeue();
         if(game.Move(to))
         {
+            stepFrom=pos;
+            stepDir=Point(to)-pos;
+            stepTime=0;
             moving=.22f;
             noticeTime=0;
             backView=to.Y<pos.Y;
@@ -160,17 +167,35 @@ public partial class Battle
         DrawTextureRectRegion(art["props"],new(Mathf.Round(x-size/2),Mathf.Round(bottom-size),size,size),
             new(64*index,0,64,64));
     }
-    void Actor(string name,Vector2 pos,bool walk=false,bool back=false,int face=1,float size=92)
+    void Actor(string name,Vector2 pos,bool walk=false,bool back=false,int face=1,float size=92,float stride=0)
     {
         int index=Array.IndexOf(Creatures,name);
-        int frame=walk ? (int)(clock*14)%4 : 0;
+        bool hero=index<2;
+        float cycle=hero?travelled:stride;
+        int frame=walk ? 8+(int)(cycle*4)%8 : 0;
         int row=2*index+(back?1:0);
-        float bounce=walk ? Math.Abs(S(clock*21))*4 : S(clock*3+index)*2;
-        DrawSetTransform(pos,0,V(1,.36f));
-        Dot(0,0,size*.35f,"090c24a0");
-        DrawSetTransform(pos,0,V(face,1));
-        DrawTextureRectRegion(art["actors"],new(-size/2,-size+10-bounce,size,size),new(frame*48,row*48,48,48));
-        DrawSetTransform(Vector2.Zero);
+        float breath=S(clock*3.3+index*2.2+pos.X*.003);
+        float step=Math.Abs(S(cycle*Math.PI));
+        float bounce=walk?step*(Exploring?6:10):1+breath;
+        float lean=walk?.115f:.017f*breath;
+        float stretch=walk?.08f*(step-.5f):.018f*breath;
+        if(name=="bat")
+        {
+            bounce=13+6*S(clock*5);
+            frame=8+(int)(clock*18)%8;
+        }
+        if(name=="slime") stretch+=S(clock*4.3+pos.X)*.08f;
+        if(reducedMotion) { stretch=lean=0;bounce*=.35f; }
+        LocalSpace(pos,0,V(1,.36f));
+        Dot(0,0,size*.35f-bounce*.34f,"090c24a0");
+        LocalSpace(pos-V(0,bounce),face*lean,V(face*(1-stretch*.55f),1+stretch));
+        if(hero && walk && !reducedMotion)
+        {
+            var tail=V(-28,-35)-V(face*stepDir.X,stepDir.Y)*27+V(0,6*S(clock*20));
+            DrawPolyline([V(-5,-36),V(-25,-34),tail,tail+V(-12,4)],C(game.Mage?"a769fa":"da3851"),6);
+        }
+        DrawTextureRectRegion(art["actors"],new(-size/2,-size+10,size,size),new(frame*48,row*48,48,48));
+        WorldSpace();
     }
     void Forest()
     {
@@ -199,18 +224,11 @@ public partial class Battle
                     }
                 }
             }
-            if(tile==Tile.River)
-            {
-                Box(p.X-36,p.Y-28,72,5,"274d50");Box(p.X-36,p.Y+24,72,4,"70bcb2");
-                Box(p.X-18+S(clock*2+x)*16,p.Y+v*4-16,18,2,"9ee5d9");
-            }
+            if(tile==Tile.River) Water(p,v);
             if(tile==Tile.Bridge) Prop(9,p.X,p.Y+34,74);
         }
-        foreach(var c in path)
-        {
-            var p=World(Point(c));
-            Diamond(p.X,p.Y,5,Cream);
-        }
+        Trail();
+        Footsteps();
         bool drawn=false;
         for(int y=top;y<=top+17;y++)
         {
@@ -223,16 +241,16 @@ public partial class Battle
                 {
                     var tree=game.Round%3==0 && v<4 || v==7 ? 2 : v%2;
                     bool behind=walker.Y<y && y-walker.Y<2.3f && Math.Abs(walker.X-x)<1.15f;
-                    if(behind) DrawTextureRectRegion(art["props"],new(p.X-57,p.Y-86,114,114),
-                        new(tree*64,0,64,64),new Color(1,1,1,.45f));
-                    else Prop(tree,p.X+v-4,p.Y+28,113+v*4);
+                    Tree(tree,p+V(v-4,28),113+v*4,x*.73f+y*.5f,behind);
                 }
                 if(map.At(c)!=Tile.Boulder) continue;
                 var route=Array.Find(map.Routes,r=>r.Place==c);
                 if(route==null) Prop(3,p.X,p.Y+20,80);
                 else
                 {
-                    Dot(p.X,p.Y-17,68,"ffe45923");
+                    Dot(p.X,p.Y-17,68+4*S(clock*2),"ffe45923");
+                    if(route.Stop==Stop.Forge) Embers(p+V(-25,-60),14,"ff9851");
+                    if(route.Stop==Stop.Shrine) Embers(p-V(0,69),10,Mint);
                     if(walker.Y<y && y-walker.Y<2 && Math.Abs(walker.X-x)<1)
                         DrawTextureRectRegion(art["props"],new(p.X-61,p.Y-100,122,122),
                             new((4+(int)route.Stop)*64,0,64,64),new Color(1,1,1,.45f));
@@ -281,13 +299,14 @@ public partial class Battle
             int v=Variant(x,y);
             var p=Grid(V(x-3,y-2));
             if(y<=1 || y>=8 || x<2 || x>=15)
-                Prop(v==7?2:v%2,p.X,p.Y+48,141+v*3);
+                Tree(v==7?2:v%2,p+V(0,48),141+v*3,x*.72f+y*.4f);
             else if(v%2==0) Prop(10,p.X,p.Y+35,83);
         }
         foreach(int x in new[]{139,1301}) foreach(int y in new[]{275,557})
         {
             Dot(x,y-66,51+S(clock*8)*5,"ffd06331");
             Prop(11,x,y,94);
+            Embers(V(x,y-66),9,Gold);
         }
         Panel(196,168,1048,458,"192f32","192332bb",6);
         inspected=-1;
@@ -296,11 +315,11 @@ public partial class Battle
         {
             Cell c=new(x,y);
             var p=Grid(Point(c));
-            bool nearby=game.Phase==Phase.Play && reachable.Contains(c);
+            bool nearby=!Busy && game.Phase==Phase.Play && reachable.Contains(c);
             Ground(game.Choice?.Stop==Stop.Ruins || game.Round==10 ? 4 : (x+y)%2==0?3:0,Variant(x,y),p.X,p.Y,93,73);
             if(nearby || c==game.Hero)
             {
-                bool hover=new Rect2(p.X-47,p.Y-37,94,74).HasPoint(GetLocalMousePosition());
+                bool hover=!Busy && new Rect2(p.X-47,p.Y-37,94,74).HasPoint(GetLocalMousePosition());
                 Box(p.X-46,p.Y-36,92,72,hover?"8bfde67c":"80ffe125");
                 if(c==game.Hero || hover) CornersAt(p,c==game.Hero?Gold:Mint);
                 else Dot(p.X,p.Y,4,"bcffe6b5");
@@ -309,6 +328,9 @@ public partial class Battle
         }
         if(game.Sky!=Weather.Sunny) Box(0,0,1440,810,game.Sky==Weather.Frost?"a2eaff25":"10193643");
         Motes(game.Sky);
+        Footsteps();
+        Trail();
+        if(animating) ActionGround();
         if(!Busy && game.Phase==Phase.Play && skill==3)
         {
             var p=Grid(Point(game.Foes[target].Place));
@@ -335,12 +357,15 @@ public partial class Battle
                 if(hover) inspected=i;
                 bool mark=!Busy && target==i && game.Phase==Phase.Play;
                 if(hover || mark) CornersAt(p,hover?Cream:Gold);
-                var move=oldFoes.GetValueOrDefault(f.Place,p);
-                bool walking=move.DistanceTo(p)>1;
-                if(walking) oldFoes[f.Place]=move.Lerp(p,.2f);
+                var start=animating && replying && Impact?Grid(Point(starts[i])):p;
+                float advance=Mathf.SmoothStep(.02f,.91f,After);
+                var move=start.Lerp(p,advance);
+                bool walking=start!=p && advance<1;
                 if(hurt || animating && replying && attackers.Contains(f)) FoeMotion(f,move+V(0,25),hurt);
-                else Actor(f.Sprite,move+V(0,25),walking,false,f.Place.X>game.Hero.X?-1:1,f.Sprite=="king"?105:82);
+                else Actor(f.Sprite,move+V(0,25),walking,false,f.Place.X>game.Hero.X?-1:1,
+                    f.Sprite=="king"?105:82,advance*2);
                 if(!f.Alive) continue;
+                p=move;
                 Box(p.X-37,p.Y+16,74,18,"19142b");
                 Box(p.X-36,p.Y+17,72f*f.Hp/f.MaxHp,16,"a12d4a");
                 Label($"{f.Hp} HP",p.X,p.Y+25,16);

@@ -9,15 +9,18 @@ public partial class Battle
     // One timeline per action. Damage, sounds and the visible contact share a single boundary.
     const float Contact=.44f;
     bool animating,replying;
-    float progress;
+    float progress,elapsedFraction;
+    int strikePattern;
     int victimIndex;
     Foe[] attackers=[];
     Vector2 castPoint;
     bool Impact => progress>=Contact;
     float After => Math.Max(0,(progress-Contact)/(1-Contact));
-    float Swing => Mathf.SmoothStep(.18f,.51f,progress);
-    float Reach => Mathf.SmoothStep(.2f,Contact,progress)*(1-Mathf.SmoothStep(.54f,.96f,progress));
+    float Swing => Mathf.SmoothStep(.23f,.50f,progress);
+    float Reach => Mathf.SmoothStep(.24f,Contact,progress)*(1-Mathf.SmoothStep(.55f,.95f,progress));
     float Wind => S(Math.Min(1,progress/.37f)*Mathf.Pi);
+    float ImpactStrength => replying ? game.Taken>0?1:game.Defense==20?1.4f:0 :
+        game.LastAmount==0?0:game.Accuracy==20?1.75f:effect==2?.25f:1;
     Vector2 AimPoint => replying ? attackers.Length==0?Grid(walker)+Vector2.Right:Grid(Point(attackers[0].Place))
         : Grid(Point(struck[0]));
 
@@ -25,7 +28,8 @@ public partial class Battle
     {
         animating=true;
         replying=enemies;
-        progress=0;
+        progress=elapsedFraction=0;
+        if(!enemies && effect==0) strikePattern=(strikePattern+1)%3;
         origin=game.Hero;
         walker=Point(origin);
         path.Clear();
@@ -44,13 +48,13 @@ public partial class Battle
     void AdvanceMotion(float delta)
     {
         bool before=!Impact;
-        progress=Math.Min(1,progress+delta/(replying?.84f:effect==0?.58f:.72f));
+        elapsedFraction=Math.Min(1,elapsedFraction+delta/(replying?.84f:effect==0?.58f:.72f));
+        progress=elapsedFraction;
         if(before && Impact)
         {
             if(replying)
             {
                 game.Respond();
-                AnimateEnemies();
                 CombatSound(game.Taken>0?Cue.Hit:game.Defense>=16 || attackers.Length==0?Cue.Swish:Cue.Clang);
             }
             else
@@ -62,7 +66,15 @@ public partial class Battle
             }
             flash=.55f;
         }
-        if(progress<1) return;
+        // Slow the first few frames of a hit, then recover inside the original action time.
+        if(!reducedMotion && Impact && elapsedFraction<1)
+        {
+            float t=After;
+            float hold=.17f*ImpactStrength;
+            float remap=t<hold?t*.23f:hold*.23f+(t-hold)*(1-hold*.23f)/(1-hold);
+            progress=Contact+remap*(1-Contact);
+        }
+        if(elapsedFraction<1) return;
         animating=false;
         FinishAction();
     }
@@ -107,16 +119,16 @@ public partial class Battle
     {
         float unit=size/48;
         int row=Array.IndexOf(Creatures,sprite)*2;
-        DrawSetTransform(feet,0,V(1,.33f));
+        LocalSpace(feet,0,V(1,.33f));
         DrawCircle(Vector2.Zero,size*.35f,new Color(C(Ink),.55f*alpha));
-        DrawSetTransform(feet-V(0,lift),face*lean,V(face*unit,unit));
+        LocalSpace(feet-V(0,lift),face*lean,V(face*unit,unit));
         DrawTextureRectRegion(art["actors"],new(-24,-43,48,48),new(frame*48,row*48,48,48),
             new Color(hit?C("ff9595"):Colors.White,alpha));
         if(sprite is not ("slime" or "bat") && frame!=6 && alpha>.8f)
         {
             var hand=frame switch {4=>V(8,-28),5=>V(17,-16),_=>V(6,-7)};
             var pivot=feet-V(0,lift)+V(hand.X*face,hand.Y).Rotated(lean*face)*unit;
-            DrawSetTransform(pivot,(lean+blade)*face,V(face*unit,unit));
+            LocalSpace(pivot,(lean+blade)*face,V(face*unit,unit));
             if(sprite is "mage" or "knight")
                 castPoint=pivot+V(0,-(sprite=="mage"?22:26)*unit).Rotated((lean+blade)*face);
             if(sprite=="mage")
@@ -133,7 +145,7 @@ public partial class Battle
                 Box(-7,-6,14,3,Gold);Diamond(0,-5,2,"ee6542");
             }
         }
-        DrawSetTransform(Vector2.Zero);
+        WorldSpace();
     }
 
     void HeroMotion(Vector2 p)
@@ -146,24 +158,30 @@ public partial class Battle
             float kick=S(Mathf.Pi*Math.Min(1,After*1.45f));
             if(Impact && game.Defense>=16)
             {
-                var slide=-dir*45*kick;
-                Pose(hero,p+slide*.4f,facing,5,-.28f,6,1,91,.3f);
-                Pose(hero,p+slide,facing,5,-.28f*kick,15*kick,1,92);
+                var slide=(-dir*38+dir.Orthogonal()*29)*kick;
+                if(!reducedMotion) Pose(hero,p+slide*.4f,facing,5,-.28f,6,1,91,.3f);
+                Pose(hero,p+slide,facing,5,-.32f*kick,21*kick,1,92);
             }
             else if(Impact && game.Taken>0)
-                Pose(hero,p-dir*(19*kick+S(After*36)*6*(1-After)),facing,7,-.39f*kick,8*kick,.65f,92,1,After<.35f);
+                Pose(hero,p-dir*(24*kick+(reducedMotion?0:S(After*36)*5*(1-After))),facing,7,-.44f*kick,12*kick,.65f,92,1,After<.35f);
             else Pose(hero,p,facing,6,.1f,0,0,92);
             return;
         }
         if(effect==2) { Pose(hero,p,facing,6,.09f*Reach,0,0,92);return; }
         bool melee=effect==0;
-        var offset=dir*((melee?38:12)*Reach-Wind*12);
-        float arc=melee?15*Reach:12*S(progress*Math.PI);
-        float tilt=.28f*Reach-.23f*Wind;
+        bool rising=melee && strikePattern==2;
+        var offset=dir*((melee?44:14)*Reach-Wind*15);
+        float arc=melee?(rising?24:11)*Reach:18*S(progress*Math.PI);
+        float tilt=.33f*Reach-.26f*Wind;
         int frame=progress<.32f?4:5;
         float angle=Mathf.Atan2(dir.Y,Math.Abs(dir.X));
-        float blade=Mathf.Lerp(-.62f,melee?2.02f+angle*.76f:1.05f,Swing);
-        if(melee && Reach>.25f) Pose(hero,p+offset*.4f,facing,frame,tilt,arc,blade,92,.25f);
+        float blade=rising?Mathf.Lerp(2.6f,.1f+angle*.6f,Swing):Mathf.Lerp(-.81f,melee?2.12f+angle*.76f:1.05f,Swing);
+        blade=Mathf.Lerp(blade,.33f,Mathf.SmoothStep(.67f,1,progress));
+        if(melee && !reducedMotion && Reach>.25f)
+        {
+            Pose(hero,p+offset*.2f,facing,frame,tilt,arc,blade,92,.18f);
+            Pose(hero,p+offset*.58f,facing,frame,tilt,arc,blade,92,.34f);
+        }
         Pose(hero,p+offset,facing,frame,tilt,arc,blade,92);
     }
 
@@ -175,20 +193,95 @@ public partial class Battle
         if(hurt)
         {
             float kick=S(Mathf.Pi*Math.Min(1,After*1.3f));
-            Pose(f.Sprite,p-dir*(kick*21+S(After*37)*5*(1-After)),face,7,-.42f*kick,12*kick,.5f,
-                size,f.Alive?1:1-After,After<.4f);
+            var knock=p-dir*(kick*25+(reducedMotion?0:S(After*37)*4*(1-After)));
+            Pose(f.Sprite,knock,face,7,-.47f*kick,13*kick,.5f,size,f.Alive?1:1-After,After<.4f);
+            if(!f.Alive && !reducedMotion)
+                for(int j=0;j<30;j++)
+                {
+                    float u=Math.Clamp(After*1.4f-j%5*.07f,0,1);
+                    var shard=knock+V((j*17%61-30)*(1+u),-j*19%70-u*(35+j%9*9));
+                    DrawRect(new(shard,V(6,6)),new Color(C(j%2==0?Gold:"ed9aff"),S(u*Math.PI)));
+                }
             return;
         }
-        float dash=f.Place.Distance(origin)>1?14:32;
+        float dash=f.Place.Distance(origin)>1?14:f.Sprite is "slime" or "bat"?55:36;
+        float height=f.Sprite switch {
+            "slime"=>44*S(Math.Clamp((progress-.14f)/.35f,0,1)*Math.PI),
+            "bat"=>14+29*Wind-8*Reach,
+            "king"=>31*Wind,
+            _=>Reach*13
+        };
         Pose(f.Sprite,p+dir*(dash*Reach-11*Wind),face,progress<.32f?4:5,.32f*Reach-.22f*Wind,
-            Reach*13,Mathf.Lerp(-.48f,2.12f,Swing),size);
+            height,Mathf.Lerp(-.48f,2.12f,Swing),size);
+    }
+
+    void ActionGround()
+    {
+        if(reducedMotion) return;
+        float weight=S(progress*Math.PI);
+        DrawRect(new(-100,-100,1640,1010),new Color(C("090b26"),.23f*weight));
+        var hero=Grid(Point(origin));
+        if(replying)
+        {
+            if(attackers.Length>0 && !Impact)
+            {
+                DrawCircle(hero,50+Wind*10,C("fb335037"));
+                DrawArc(hero,64-progress*59,0,Mathf.Tau,48,C("ff8474bb"),3);
+            }
+            return;
+        }
+        var hue=C(CardLight[effect]);
+        if(effect==0)
+        {
+            var dir=(AimPoint-hero).Normalized();
+            for(int i=-4;i<=4;i++)
+            {
+                var tip=hero+dir.Orthogonal()*i*8+dir*(Reach*65-10+i%3*8);
+                DrawLine(tip-dir*(22+Reach*94),tip,new Color(hue,Reach*.52f),i%2==0?3:1);
+            }
+            return;
+        }
+        LocalSpace(hero+V(0,20),0,V(1,.43f));
+        float r=37+Mathf.SmoothStep(0,.4f,progress)*45;
+        DrawCircle(Vector2.Zero,r,new Color(hue,.2f*weight));
+        for(int j=0;j<2;j++)
+        {
+            float radius=r-12*j;
+            DrawArc(Vector2.Zero,radius,0,Mathf.Tau,64,new Color(hue,weight),3,true);
+            for(int i=0;i<12;i++)
+            {
+                var ray=Vector2.Right.Rotated(i*Mathf.Tau/12+progress*(j==0?2:-2));
+                DrawLine(ray*radius,ray.Rotated(Mathf.Pi/3)*radius,new Color(hue,.49f*weight),2,true);
+                DrawCircle(ray*radius,4,new Color(C(Cream),weight));
+            }
+        }
+        WorldSpace();
+        if(effect==1)
+            foreach(var cell in struck)
+            {
+                var p=Grid(Point(cell));
+                DrawCircle(p,63,new Color(hue,.22f*weight));
+                DrawArc(p,65-22*Reach,0,Mathf.Tau,48,new Color(hue,.83f*weight),3,true);
+            }
     }
 
     void Sparks(Vector2 p,string color,bool critical=false)
     {
         float t=After,life=1-t;
-        int count=critical?26:14;
-        if(critical)
+        int count=reducedMotion?6:critical?32:19;
+        if(!reducedMotion && t<.45f)
+        {
+            float pulse=1-t/.45f;
+            DrawCircle(p,57*pulse,new Color(C(color),.27f*pulse));
+            for(int i=0;i<8;i++)
+            {
+                var dir=Vector2.Right.Rotated(i*Mathf.Pi/4+.27f);
+                float length=(i%2==0?75:42)*pulse;
+                DrawLine(p,p+dir*length,new Color(C(color),pulse*.7f),11*pulse+1,true);
+                DrawLine(p,p+dir*length,new Color(C(Cream),pulse),4*pulse+1,true);
+            }
+        }
+        if(critical && !reducedMotion)
         {
             DrawArc(p,28+102*t,0,Mathf.Tau,64,new Color(C(Gold),life),4,true);
             DrawArc(p,24+87*t,0,Mathf.Tau,64,new Color(C(Cream),life*.72f),2,true);
@@ -202,15 +295,26 @@ public partial class Battle
         }
     }
 
-    void Slash(Vector2 p,Vector2 dir,string color)
+    void Slash(Vector2 p,Vector2 dir,string color,bool rising=false)
     {
-        float t=Mathf.SmoothStep(.24f,.65f,progress);
+        float t=Mathf.SmoothStep(.24f,.74f,progress);
         if(t<=0 || t>=1) return;
-        float end=dir.Angle()-2+t*4.5f;
-        for(int i=0;i<10;i++)
+        float sign=(rising?-1:1)*(dir.X<0?-1:1);
+        float end=dir.Angle()+sign*(-1.38f+t*4.6f);
+        // Draw a tapered crescent, brightest at the moving edge.
+        for(int i=0;i<28;i++)
         {
-            float r=51+i*1.6f;
-            DrawArc(p,r,end-2.36f+i*.13f,end,24,new Color(C(i<6?color:Cream),1-t*t),2.4f,true);
+            float u=i/28f;
+            float a=end-sign*(1-u)*2.54f;
+            var v=Vector2.Right.Rotated(a);
+            var w=v.Rotated(sign*.1f);
+            float thickness=S(u*Math.PI)*15+1;
+            float opacity=(1-t*t)*(.34f+u*.64f);
+            float r=47+u*21;
+            if(!reducedMotion) DrawLine(p+v*r,p+w*(r+1),new Color(C(color),opacity*.5f),thickness+12,true);
+            DrawLine(p+v*r,p+w*(r+1),new Color(C(color),opacity),thickness,true);
+            DrawLine(p+v*(r+5),p+w*(r+6),new Color(C(Cream),opacity),thickness*.42f+1,true);
+            if(!reducedMotion) DrawLine(p+v*(r+19),p+w*(r+20),new Color(C(color),opacity),2,true);
         }
     }
 
@@ -250,10 +354,33 @@ public partial class Battle
         DrawPolyline(points,C("8428fa70"),18,true);
         DrawPolyline(points,C("d482ff"),8,true);
         DrawPolyline(points,C("fffbf5"),3,true);
+        if(reducedMotion) return;
+        for(int i=3;i<=11;i+=4)
+        {
+            var fork=points[i]+normal*(i==7?1:-1)*(24+13*S(i+progress*51));
+            DrawPolyline([points[i-1],fork,points[i+1].Lerp(fork,.42f),points[i+2]],C("f1bfffca"),2,true);
+        }
     }
 
     void Barrier(Vector2 p)
     {
+        if(!reducedMotion)
+        {
+            for(int i=0;i<6;i++)
+            {
+                var a=Vector2.Up.Rotated(i*Mathf.Tau/6);
+                var b=a.Rotated(Mathf.Tau/6);
+                DrawLine(p+a*50,p+b*50,C("a3faffdd"),3,true);
+                DrawLine(p+a*50,p+a*36,C("a3faffaa"),2,true);
+            }
+            if(Impact)
+                for(int j=0;j<16;j++)
+                {
+                    var spoke=Vector2.Up.Rotated(j*Mathf.Tau/16+.3f*After);
+                    var tip=p+spoke*(55+After*(18+j%3*13));
+                    DrawLine(tip,tip+spoke*10,new Color(C(j%2==0?Blue:Cream),1-After),3,true);
+                }
+        }
         for(int i=0;i<3;i++)
         {
             float angle=progress*5+i*Mathf.Tau/3;
@@ -278,13 +405,17 @@ public partial class Battle
                     DrawDashedLine(from,hero,C("ff8366bf"),2,9);
                     DrawArc(from,45+Wind*7,0,Mathf.Tau,32,C("ff6b5999"),3,true);
                 }
-                if(f.Place.Distance(origin)<=1) Slash(from+dir*24,dir,"ff5845");
+                if(f.Sprite=="slime" && Impact)
+                    DrawArc(hero,16+After*73,0,Mathf.Tau,48,new Color(C("c780ff"),1-After),6,true);
+                else if(f.Place.Distance(origin)<=1) Slash(from+dir*24,dir,"ff5845",f.Sprite=="bat");
                 else if(!Impact)
                 {
                     var tip=from.Lerp(hero,Mathf.SmoothStep(.1f,Contact,progress));
-                    DrawLine(tip-dir*42,tip,C("db2354a0"),11,true);
-                    DrawLine(tip-dir*26,tip,C("ffb452"),5,true);
-                    Diamond(tip.X,tip.Y,9,Cream);
+                    DrawLine(tip-dir*63,tip,C("db235462"),19,true);
+                    DrawLine(tip-dir*42,tip,C("ff7149"),7,true);
+                    DrawLine(tip-dir*26,tip,C("ffed95"),3,true);
+                    DrawColoredPolygon([tip+dir*15,tip+dir.Orthogonal()*9,tip-dir*13,tip-dir.Orthogonal()*9],C(Cream));
+                    DrawCircle(tip,5,C("ff3648"));
                 }
             }
             if(!Impact) return;
@@ -319,13 +450,23 @@ public partial class Battle
             var p=Grid(Point(cell))-V(0,13);
             var dir=(p-hero).Normalized();
             bool miss=Impact && game.LastAmount==0;
-            if(effect==0) Slash(hero+dir*30,dir,Gold);
+            if(effect==0)
+            {
+                Slash(hero+dir*30,dir,game.Mage?"dc8aff":Gold,strikePattern==2);
+                if((strikePattern==0 || Impact && game.Accuracy==20) && progress>.38f)
+                    Slash(hero+dir*39,dir.Rotated(.66f),Cream,true);
+            }
             if(effect==1 && progress>.18f && After<.86f) FirePillar(p+V(miss?60*Mathf.SmoothStep(0,.23f,After):0,16));
             if(effect==3) Lightning(castPoint,miss?p-V(0,55):p);
             if(!Impact) continue;
-            if(!miss) Sparks(p,effect==3?"d483ff":effect==2?Blue:Gold,game.Accuracy==20);
+            if(!miss && effect!=2) Sparks(p,effect==3?"d483ff":Gold,game.Accuracy==20);
             string result=miss?"Miss":effect==2?$"+{game.Block}":$"−{game.LastAmount}";
-            Label(result,p.X,p.Y-51-48*After,game.Accuracy==20?42:31,miss?Pale:effect==2?Blue:Gold,true);
+            float lift=42*Mathf.SmoothStep(0,.5f,After)-12*Mathf.SmoothStep(.6f,1,After);
+            float y=p.Y-58-lift;
+            if(cell.Y==0) y=p.Y+58+lift*.4f;
+            else y=Math.Max(y,(worldLens.AffineInverse()*V(p.X,177)).Y);
+            Label(result,p.X,y,(game.Accuracy==20?42:30)+(int)(10*S(After*Math.PI*2)*(1-After)),
+                miss?Pale:effect==2?Blue:Gold,true);
         }
     }
 }

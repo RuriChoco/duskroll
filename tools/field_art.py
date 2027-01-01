@@ -21,18 +21,21 @@ def outlined():
     return rim
 K='1a1730'; W='fff1c3'; G='ffc052'; D='73374a'; A='d8474e'; F='7d82a9'; L='cedcfa'
 names=['knight','mage','goblin','skull','slime','bat','loot','king']
-actors=Image.new('RGBA',(48*8,48*len(names)*2))
+actors=Image.new('RGBA',(48*16,48*len(names)*2))
 for row,name in enumerate(names):
     head=Image.open(art/(name+'.png')).convert('RGBA')
     flying=name in ['slime','bat']
     if not flying: head=head.crop((0,0,40,31))
     head=head.resize((31,31 if flying else 24),0)
     for back in range(2):
-        for frame in range(8):
+        for column in range(16):
             start(48)
+            running=column>=8
+            frame=0 if running else column
+            gait=column%8
             # Columns 4–7 are wind-up, extension, brace and recoil. The combat
             # renderer rotates a separate sword or staff about the glove.
-            step=[0,2,0,-2,-2,3,1,-1][frame]
+            step=[0,2,3,2,0,-2,-3,-2][gait] if running else [0,2,0,-2,-2,3,1,-1][frame]
             bounce=1 if step else 0
             armor,trim={
                 'knight':(F,A),'skull':('ccc2b4','853457'),'mage':('664198','be78ff'),
@@ -40,15 +43,23 @@ for row,name in enumerate(names):
                 'goblin':('795040','a9c845')}.get(name,(F,L))
             if flying:
                 h=[40,37,40,37,26,42,30,33][frame]
-                sprite.alpha_composite(head.resize((40,h),0),(4,46-h))
+                if name=='bat' and running:
+                    wings=head.resize((40,40),0)
+                    for x in range(40):
+                        flap=round([0,-4,-7,-4,0,4,7,4][gait]*max(0,(abs(20-x)-6)/14))
+                        sprite.alpha_composite(wings.crop((x,0,x+1,40)),(x+4,5+flap))
+                else:
+                    sprite.alpha_composite(head.resize((40,h),0),(4,46-h))
             else:
                 # Split boots, cloak, belt, gauntlets and the weapon arm.
                 stance=[0,0,0,0,2,5,3,1][frame]
+                if running: stance=[4,2,0,-1,4,2,0,-1][gait]
                 for x,dy in [(16-stance,step),(26+stance,-step)]:
+                    if running: dy=min(0,dy*2)
                     box(x,34+dy,6,8,'433458')
                     box(x-1,39+dy,8,4,K);box(x,39+dy,6,2,'945543')
                     box(x,35+dy,6,3,armor)
-                poly([(15,21),(30,23),(35+step,39),(21,37),(10+step,40)],'682849')
+                poly([(15,21),(30,23),(35+step,39),(21,37),(3+step if running else 10+step,37 if running else 40)],'682849')
                 box(15,23+bounce,17,12,armor)
                 box(16,26+bounce,13,3,L if name=='knight' else trim)
                 box(15,32+bounce,17,3,'4b293b');box(22,32+bounce,4,3,G)
@@ -96,7 +107,7 @@ for row,name in enumerate(names):
                         if name=='knight':
                             line([(24,11),(21,5),(15,4),(11,9)],A,5)
                             line([(23,8),(19,3),(14,4)],'ff7a53',2)
-            actors.alpha_composite(outlined(),(frame*48,(row*2+back)*48))
+            actors.alpha_composite(outlined(),(column*48,(row*2+back)*48))
 actors.save(art/'actors.png')
 
 terrain=Image.new('RGBA',(8*32,5*32))

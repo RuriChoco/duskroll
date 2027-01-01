@@ -13,6 +13,11 @@ public partial class Battle
         // The script drives _Input directly. Desktop events must not replace its pointer or bindings.
         SetProcessInput(false);
         async Task Frame() => await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        async Task Show(double seconds)
+        {
+            double until=clock+seconds;
+            while(clock<until) await Frame();
+        }
         async Task Resolve()
         {
             while(Busy) await Frame();
@@ -27,8 +32,7 @@ public partial class Battle
         {
             using var e=new InputEventMouseMotion {Position=V(x,y),Relative=V(1,0)};
             _Input(e);
-            double until=clock+.21;
-            while(clock<until) await Frame();
+            await Show(.21);
         }
         async Task Pad(JoyButton button)
         {
@@ -55,8 +59,16 @@ public partial class Battle
             while(stage==Stage.Loading) await Frame();
             await Frame();
             if(stage!=Stage.Menu || !music.Playing || music.Stream!=ferry) throw new Exception("Menu");
+            await Show(.8);
             Capture("menu");
             await Click(720,621);
+            await Click(872,315);
+            if(!reducedMotion) throw new Exception("Reduced motion toggle");
+            if(!OS.GetCmdlineUserArgs().Contains("--reduced-motion"))
+            {
+                await Click(872,315);
+                if(reducedMotion) throw new Exception("Full motion toggle");
+            }
             await Click(872,408);
             if(!music.StreamPaused) throw new Exception("Music toggle");
             await Click(872,408);
@@ -73,6 +85,7 @@ public partial class Battle
             await Press(Key.Escape);
             await Pad(JoyButton.A);
             if(stage!=Stage.Story) throw new Exception("Opening");
+            await Show(.9);
             await Pad(JoyButton.A);
             if(lesson!=0 || stage!=Stage.Playing) throw new Exception("Travel");
             Capture("crossroads");
@@ -105,6 +118,8 @@ public partial class Battle
             int forge=Array.FindIndex(game.Map.Routes,r=>r.Stop==Stop.Forge);
             var place=World(Point(game.Map.Routes[forge].Place));
             await Click(place.X,place.Y);
+            await Show(.57);
+            Capture("running");
             while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
             if(game.Nearby!=forge) throw new Exception("Pathfinding");
             Capture("forge");
@@ -112,8 +127,10 @@ public partial class Battle
             if(game.Phase!=Phase.Visit) throw new Exception("Interaction");
             await Click(962,336);
             if(game.Runes!=0) throw new Exception("Craft");
+            await Show(.5);
             await Click(720,673);
             if(game.Phase!=Phase.Roll) throw new Exception("Combat");
+            while(sceneTime<.44f) await Frame();
             Capture("roll");
             await Click(750,736);
             if(game.Phase!=Phase.Roll || game.Block!=0) throw new Exception("Cards before roll");
@@ -165,6 +182,9 @@ public partial class Battle
             await Click(683,736);
             if(!animating || game.Mana!=4) throw new Exception("Spell windup");
             await Press(Key.Key3);
+            while(animating && progress<.32f) await Frame();
+            if(!animating || (BattleCamera()==Transform2D.Identity)!=reducedMotion)
+                throw new Exception("Combat camera setting");
             while(animating && progress<.53f) await Frame();
             if(game.DamageRoll==0 && game.Accuracy==0) throw new Exception("Spell");
             Capture("spell");
@@ -173,6 +193,8 @@ public partial class Battle
             if(beforeGuard!=2 || game.CanReroll) throw new Exception("Spell cost or late reroll");
             await Hover(756,736);
             await Click(756,736);
+            while(animating && progress<.45f) await Frame();
+            Capture("barrier");
             await Resolve();
             if(game.Block==0 || game.Mana!=beforeGuard-1) throw new Exception("Guard card");
             await Click(756,736);
@@ -221,6 +243,7 @@ public partial class Battle
                 await Resolve();
             }
             if(game.Phase!=Phase.Camp) throw new Exception("Camp");
+            while(sceneTime<.56f) await Frame();
             Capture("camp");
             await Press(Key.Enter);
             if(game.Round!=2 || game.Phase!=Phase.Travel) throw new Exception("Progression");

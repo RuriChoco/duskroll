@@ -122,7 +122,25 @@ public partial class Battle
 		if(time>.43f && time<Landing)
 			pos.Y-=58*Math.Abs(S((time-.43f)*Mathf.Tau/(Landing-.43f)))*(1-tumble)*2;
 		float radius=Mathf.Lerp(36,154,travel)*(1+S(impact*32)*pulse*.13f);
+		if(reducedMotion)
+		{
+			pos=DieCenter;
+			spin*=.16f;
+			radius=148;
+			pulse=0;
+		}
 		DrawRect(new(0,0,1440,810),new Color(C("09071d"),fade*.78f));
+		if(!reducedMotion && travel>.03f && travel<.99f)
+		{
+			for(int i=1;i<=8;i++)
+			{
+				float u=Math.Clamp(travel+(rolling<ReturnTime?1:-1)*i*.025f,0,1);
+				var trail=DieHome.Lerp(DieCenter,u)-V(0,116*S(u*Math.PI));
+				DrawCircle(trail,radius*(1-i*.08f),new Color(C(DieColor),.095f*fade));
+				var star=trail+V(0,radius*.75f).Rotated(i*2.4f+time*7);
+				Diamond(star.X,star.Y,2+i%3,Gold);
+			}
+		}
 		for(int j=0;j<14;j++)
 			DrawCircle(pos,radius*(2.05f-j*.08f),new Color(C(DieColor),fade*.034f));
 		// Two counter-rotating rings, with a brief shock wave when the die lands.
@@ -140,7 +158,7 @@ public partial class Battle
 				else DrawLine(point,point+dir*(k%5==0?14:6)*travel,new Color(C(Cream),fade*.78f),2,true);
 			}
 		}
-		if(impact>0)
+		if(impact>0 && !reducedMotion)
 		{
 			DrawArc(pos,157+impact*300,0,Mathf.Tau,128,new Color(C(Gold),Math.Max(0,1-impact*2.5f)),3,true);
 			for(int i=0;i<42;i++)

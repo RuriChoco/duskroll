@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.4.0/Duskroll-v0.4.0-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.4.1/Duskroll-v0.4.1-win-x64.zip)** · [Watch the animation preview](https://github.com/RuriChoco/duskroll/releases/download/v0.4.1/Duskroll-v0.4.1-motion.gif) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -17,6 +17,8 @@ Extract the entire ZIP, open the `Duskroll` folder and run `Duskroll.exe`. Keep 
 Wine 11.0 stable was used for compatibility testing with the OpenGL renderer. From inside the extracted folder, run `wine Duskroll.exe`. No Wine overrides or extra runtime installers are required for the game. Native Windows has not been tested.
 
 Choose **New Game → Knight**. Open **Routes** to preview all ten crossings. Follow a trail with WASD or the left stick, or click a landmark to walk there. Select **Visit** while nearby. This commits to that lane and its weather. On the next crossing you can stay in your lane or move one lane over.
+
+**Settings → Motion → Reduced** disables combat zoom and shake, keeps the rolling die centered and softens movement and particle effects. The game remembers this choice. Turn timing and dice odds are the same in both modes.
 
 ![The route chart shows weather and services for each possible path](docs/routes.png)
 
@@ -51,6 +53,8 @@ Move before or between actions. Each attack makes another d20 roll: **1–3 miss
 | Bolt | 2 | d12 + 4 against a target within seven tiles |
 
 ![The Knight lunges into a sword strike as the hit and damage dice resolve](docs/strike.png)
+
+Strike cycles through a sweeping cut, a rising slash and a double arc. Watch for the red lines before enemies attack. The camera follows the exchange while the cards and dice stay in place. A brief slowdown marks a hit, and the active card rises from the hand.
 
 The four overlapping cards at the bottom are reusable actions. [Hover to lift a card](docs/hand.png) and inspect its dice and range. Each shows its shortcut on the left and mana cost on the right. The gold nameplate marks your selected attack. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
 
@@ -101,6 +105,8 @@ wine build/Duskroll/Duskroll.exe -- --smoke-test
 
 The first command checks profile parsing, 3,000 routes, combat rules and 1,000 seeded runs. The second opens a game window and checks controls, menus, movement, route selection, crafting, reroll costs, combat and equipping a die. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending and casts a spell as the unlocked Mage.
 
-`src/Run.cs` holds combat and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles, `Hud.cs` draws the floating controls, and `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
+Add `--reduced-motion` after `--smoke-test` to play through with the steady combat camera.
+
+`src/Run.cs` holds combat and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles, `Combat.cs` animates individual attacks, and `Motion.cs` handles the camera and environmental effects. `Hud.cs` draws the floating controls and `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
 
 See [Security](SECURITY.md) for the limits of offline saves and public releases.

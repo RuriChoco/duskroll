@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Duskroll"
-config/version="0.4.0"
+config/version="0.4.1"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.045, 0.042, 0.095, 1)
 run/main_scene="res://Battle.tscn"
