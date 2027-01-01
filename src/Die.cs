@@ -5,14 +5,13 @@ namespace Duskroll;
 
 public partial class Battle
 {
-	void FieldDie()
+	void FieldDie(float x,float y,bool hover)
 	{
 		bool ready=game.Phase==Phase.Roll;
-		bool hover=Hot(22,283,155,175,Roll,ready && CanInteract);
-		float bob=S(clock*2)*4;
-		float scale=hover ? .76f : .65f;
-		if(rolling>0) scale+=.12f*S(rolling*9);
-		DrawSetTransform(V(98,365+bob),rolling>0 ? -rolling*10 : 0,V(scale,scale));
+		float bob=ready ? S(clock*2)*3 : 0;
+		float scale=hover && ready ? .41f : .36f;
+		if(rolling>0) scale+=.14f*S(rolling*4.75f);
+		DrawSetTransform(V(x,y+bob),rolling>0 ? -rolling*10 : 0,V(scale,scale));
 		Dot(0,0,118,"110f28cc");
 		for(int j=0;j<8;j++)
 			Dot(0,0,133-j*6,"5515ae0e");
@@ -46,9 +45,7 @@ public partial class Battle
 		DrawPolyline([..outer,outer[0]],C("ffe1a6"),3,true);
 		foreach(var v in outer) Diamond(v.X,v.Y,4,Cream);
 		int face=rolling>0 ? 1+(int)(rolling*399)%20 : ready ? 20 : game.Die;
-		Label(ready && rolling<=0 ? "d20" : $"{face}",0,6,ready && rolling<=0 ? 33 : 42,"fff6d7",true);
+		Label(ready && rolling<=0 ? "d20" : $"{face}",0,6,ready && rolling<=0 ? 46 : 60,"fff6d7",true);
 		DrawSetTransform(Vector2.Zero);
-		Panel(41,437,114,32,Ink,Brass,6);
-		Label(ready?"Roll":"Mana die",98,453,16,Gold,true);
 	}
 }

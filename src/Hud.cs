@@ -1,0 +1,258 @@
+using Godot;
+using System;
+
+namespace Duskroll;
+
+public partial class Battle
+{
+    int inspected=-1;
+    float inspectTime;
+    const string Glass="111328ef";
+
+    void CornersAt(Vector2 p,string color)
+    {
+        for(int i=-1;i<=1;i+=2)
+        for(int j=-1;j<=1;j+=2)
+        {
+            var c=p+V(i*44,j*34);
+            DrawPolyline([c-V(i*13,0),c,c-V(0,j*12)],C(color),3,true);
+        }
+    }
+
+    void Pointer(float x,float y,string color)
+    {
+        DrawColoredPolygon([V(x-11,y-9),V(x+11,y-9),V(x,y+4)],C(Ink));
+        DrawColoredPolygon([V(x-8,y-8),V(x+8,y-8),V(x,y+1)],C(color));
+    }
+
+    // A shaded rim keeps the map visible between the floating controls.
+    void RimLight()
+    {
+        for(int i=0;i<32;i++)
+        {
+            var color=new Color(.035f,.034f,.12f,(1-i/32f)*.68f);
+            DrawRect(new(0,i*4,1440,4),color);
+            DrawRect(new(0,810-(i+1)*5,1440,5),color);
+        }
+    }
+
+    void Medallion(float x,float y,float r,bool hot,string fill=Dim)
+    {
+        Dot(x,y+3,r+4,"090c20c4");
+        Dot(x,y,r+2,hot?Cream:Brass);
+        Dot(x,y,r,Ink);
+        Dot(x,y,r-4,hot?"493860":fill);
+        DrawArc(V(x,y),r-3,Mathf.Pi,Mathf.Tau,32,C(hot?Gold:Rim),2,true);
+    }
+
+    void WeatherIcon(Weather weather,float x,float y)
+    {
+        if(weather==Weather.Sunny)
+        {
+            Dot(x,y,6,"ffd56c");
+            for(int j=0;j<8;j++)
+            {
+                var d=Vector2.Right.Rotated(Mathf.Tau*j/8);
+                DrawLine(V(x,y)+d*8,V(x,y)+d*12,C(Gold),2,true);
+            }
+        }
+        else if(weather==Weather.Frost)
+        {
+            for(int j=0;j<6;j++)
+            {
+                var d=Vector2.Up.Rotated(Mathf.Tau*j/6);
+                var p=V(x,y)+d*7;
+                DrawLine(V(x,y),V(x,y)+d*12,C("b7efff"),2,true);
+                DrawPolyline([p+d.Rotated(1)*5,p,p+d.Rotated(-1)*5],C(Blue),2,true);
+            }
+        }
+        else if(weather==Weather.Rain)
+        {
+            Dot(x,y+3,7,Blue);
+            DrawColoredPolygon([V(x,y-12),V(x+6,y),V(x-6,y)],C(Blue));
+            Line(x-3,y+2,x-3,y+5,Cream);
+        }
+        else
+            DrawColoredPolygon([V(x,y-11),V(x+9,y-11),V(x+2,y-1),V(x+8,y-1),
+                V(x-6,y+12),V(x-2,y+2),V(x-9,y+2)],C(Gold));
+    }
+
+    static string Forecast(Weather sky) => sky switch {
+        Weather.Rain=>"Rain   •   Bolt +3, Firestorm −2",
+        Weather.Frost=>"Frost   •   Guard +4",
+        Weather.Storm=>"Storm   •   Strike +2, Guard −2",
+        _=>"Sunny   •   Firestorm +2"
+    };
+
+    void Caption(string text,float y,string color,float x=720,float max=640)
+    {
+        float w=Math.Min(max,body.GetStringSize(text,fontSize:21).X+44);
+        Panel(x-w/2,y-19,w,38,Glass,"59516b",15);
+        Label(text,x,y,21,color,false,w-23);
+    }
+
+    void HeroHud()
+    {
+        bool hot=Hot(23,20,285,83,()=>sheet=Sheet.Gear);
+        Panel(66,30,242,65,Glass,hot?Gold:Brass,16);
+        const int x=104,w=191;
+        float filled=w*game.Hp/(float)game.MaxHp;
+        float atRisk=Exploring?0:Math.Min(filled,w*game.Incoming/(float)game.MaxHp);
+        Box(x,39,w,23,"481e34");
+        Box(x,39,filled,23,"c53955");
+        Box(x,39,filled,4,"f96975");
+        if(atRisk>0) Box(x+filled-atRisk,39,atRisk,23,"f59255");
+        Label($"{game.Hp} / {game.MaxHp} HP",201,50,19);
+        if(Exploring)
+        {
+            Dot(135,78,10,Gold);Dot(135,78,7,"d98227");Diamond(135,78,5,"ffe595");
+            Text($"{game.Gold}",152,78,20,Gold);
+            Diamond(223,78,10,Mint);Diamond(223,78,6,"249689");
+            Text($"{game.Runes}",241,78,20,Mint);
+        }
+        else
+        {
+            Text($"Mana {game.Mana}",119,78,20,Blue);
+            Text($"Steps {game.Steps}",212,78,20,Mint);
+            int block=game.Block+game.Armor;
+            if(game.Incoming>0 || block>0)
+            {
+                string danger=game.Incoming>0?$"Incoming {game.Incoming}":"Safe";
+                Caption(block>0?$"{block} block   •   {danger}":danger,122,game.Incoming>0?Red:Mint,170);
+            }
+        }
+        Medallion(66,62,40,hot,"302442");
+        Sprite(game.Mage?"mage":"knight",66,61,66);
+        Diamond(66,103,6,Gold);
+        if(hot) Caption($"Gear  •  {KeyName(11)}",Exploring?121:168,Cream,108,190);
+    }
+
+    bool Navigation()
+    {
+        bool map=Hot(1230,25,112,54,()=>sheet=Sheet.Routes);
+        Panel(1230,25,112,54,map?Dim:Glass,map?Cream:Brass,16);
+        Label("Routes",1286,52,19,map?Gold:Cream,true);
+        bool pause=Hot(1357,23,58,58,()=>sheet=Sheet.Pause);
+        Medallion(1386,52,26,pause);
+        Box(1377,42,6,20,Cream);Box(1389,42,6,20,Cream);
+        float width=Exploring?190:350;
+        float left=720-width/2;
+        bool info=BattleActive && Hot(left,22,width,51,()=>sheet=Sheet.Gear);
+        Panel(left,22,width,51,Glass,info?Cream:Brass,22);
+        Diamond(left+2,47,5,Gold);Diamond(left+width-2,47,5,Gold);
+        // A small brass bell tracks the ferry instead of a second progress bar.
+        float x=left+37;
+        Dot(x,37,4,Gold);Dot(x,45,8,"e9a14b");
+        DrawColoredPolygon([V(x-8,44),V(x+8,44),V(x+11,53),V(x-11,53)],C("e9a14b"));
+        Box(x-11,52,22,3,Gold);Dot(x,58,3,Gold);Line(x-5,43,x-5,50,Cream,3);
+        Label($"Bell {game.Round} / 10",left+111,47,21,Cream,true);
+        if(!Exploring)
+        {
+            Line(728,33,728,61,Rim);
+            WeatherIcon(game.Sky,757,47);
+            Label($"Turn {game.Turn}",820,47,20,Pale);
+        }
+        if(map) Caption(controller?"Routes  •  R3":"Routes  •  M",107,Gold,1286);
+        if(pause) Caption(controller?"Pause  •  Start":"Pause  •  Esc",107,Gold,1326);
+        if(info) Caption(Forecast(game.Sky),101,Gold);
+        return info;
+    }
+
+    void Landmarks()
+    {
+        Route? hover=null;
+        for(int i=0;i<3;i++)
+        {
+            var route=game.Map.Routes[i];
+            var p=World(Point(route.Place));
+            float x=Mathf.Clamp(p.X,95+182*i,1345-182*(2-i));
+            float y=Math.Max(135,p.Y-116);
+            var hero=World(walker);
+            if(Math.Abs(x-hero.X)<128 && hero.Y>y-40 && hero.Y<y+112)
+                y=Math.Max(135,hero.Y-107);
+            bool close=i==game.Nearby,available=game.Accessible(i);
+            string accent=available?StopColors[(int)route.Stop]:Pale;
+            bool hot=Hot(x-84,y-22,168,44,()=>Approach(route));
+            hot|=Hot(p.X-54,p.Y-83,108,103,()=>Approach(route));
+            if(hot) hover=route;
+            if(close || hot) y+=S(clock*4)*2;
+            Panel(x-82,y-20,164,40,hot?Dim:Glass,hot||close?Cream:accent,18);
+            if(available) WeatherIcon(route.Weather,x-55,y);
+            Label(available?route.Stop.ToString():"Closed",available?x+14:x,y,19,accent,true);
+            if(Math.Abs(p.X-x)<85) Pointer(x,y+29,accent);
+            else
+            {
+                int sign=Math.Sign(p.X-x);
+                DrawColoredPolygon([V(x+sign*82,y-6),V(x+sign*82,y+6),V(x+sign*92,y)],C(accent));
+            }
+        }
+        if(game.Nearby>=0)
+        {
+            var route=game.Map.Routes[game.Nearby];
+            Caption($"{route.Effect}   •   {route.Weather}",679,Cream);
+            Button(720,741,294,56,$"Visit {route.Stop}  •  {KeyName(4)}",Interact,true);
+        }
+        else if(noticeTime>0) Caption(notice,753,Gold);
+        else if(hover!=null && game.Accessible(Array.IndexOf(game.Map.Routes,hover)))
+            Caption($"{hover.Effect}   •   {Forecast(hover.Weather)}",753,Cream);
+        else if(lesson>=0) Tutorial();
+    }
+
+    string SkillDetail(int i)
+    {
+        string aim=i switch {0=>"Adjacent",1=>"All within 4 tiles",2=>"Block",_=>"7 tiles"};
+        return $"{Run.Card(i)}   •   d{Run.Sides(i)} + {game.Value(i)}   •   {aim}";
+    }
+
+    void CombatHud(bool forecast)
+    {
+        bool roll=game.Phase==Phase.Roll;
+        int preview=-1;
+        for(int i=0;i<4;i++)
+        {
+            int n=i;
+            float x=558+108*i;
+            bool ready=game.CanPlay(n),selected=ready && skill==i;
+            bool hot=Hot(x-49,686,98,104,()=>{if(roll) Notice("Roll for mana first.");else Select(n);});
+            if(hot) preview=i;
+            float y=hot?722:729;
+            if(selected) Dot(x,y,44,"ffcd612f");
+            Medallion(x,y,36,selected || hot,ready?"372947":"222132");
+            Icon(i,x,y,51);
+            if(!ready) Dot(x,y,33,"10132c77");
+            string key=KeyName(6+i);
+            float keyWidth=Math.Clamp(body.GetStringSize(key,fontSize:16).X+10,32,75);
+            Panel(x-47,y-35,keyWidth,24,Ink,selected?Gold:Rim,6);
+            Label(key,x-47+keyWidth/2,y-23,16,Cream,false,keyWidth-4);
+            Dot(x+29,y+19,14,Ink);Dot(x+29,y+19,12,ready?"2868a8":"3d4464");
+            Label($"{Run.Cost(i)}",x+29,y+19,17);
+            Label(Run.Card(i),x,y+50,20,selected?Gold:Cream);
+        }
+        bool turn=Hot(1160,685,244,93,()=>{if(roll) Roll();else End();});
+        Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
+        FieldDie(1209,732,turn);
+        Label(rolling>0?"Rolling…":roll?"Roll":"End turn",1317,722,21,"32192a",true);
+        Label(KeyName(roll?13:5),1317,746,17,"32192a",false,129);
+        if(noticeTime>0) Caption(notice,656,Gold);
+        else if(flash>-.7f && game.Result.Length>0) Caption(game.Result,656,Gold);
+        else if(preview>=0) Caption(SkillDetail(preview),656,Cream);
+        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,656,Gold);
+        else if(!roll && usingPad) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",656,Cream);
+        if(forecast) return;
+        if(inspected>=0 || (inspectTime>0 && !roll))
+        {
+            var f=game.Foes[inspected>=0?inspected:target];
+            Caption($"{f.Name}   •   Attack {f.Power}   •   Range {f.Reach}   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
+        }
+        else if(lesson>=0) Tutorial();
+    }
+
+    void FieldHud()
+    {
+        RimLight();
+        if(Exploring) Landmarks();
+        HeroHud();
+        bool forecast=Navigation();
+        if(BattleActive) CombatHud(forecast);
+    }
+}

@@ -81,29 +81,4 @@ public partial class Battle
                 DrawRect(new(x,y,3,3),new Color(C(sky==Weather.Sunny ? "ffdf8a" : "e7faff"),.55f+.42f*S(clock*2+i)));
         }
     }
-    void Header()
-    {
-        Box(0,0,1440,79,"0d0e20fa");
-        Box(0,78,1440,2,Brass);
-        Sprite("logo",48,38,48);
-        Text("Duskroll",85,38,29,Gold,true);
-        if(game.Phase==Phase.Travel) Button(423,38,226,46,controller?"Routes • R3":"Routes • M",()=>sheet=Sheet.Routes);
-        else Text($"{game.Sky}   •   Turn {game.Turn}",310,38,22,Mint);
-        Label($"Bell {game.Round:00} / 10",720,25,23,Cream,true);
-        Line(585,56,855,56,"605069");
-        for (int i=0;i<10;i++)
-        {
-            float x=585+i*30;
-            Diamond(x,56,8,i<game.Round ? Gold : Rim);
-            if (i>=game.Round) Diamond(x,56,5,Ink);
-            if (i==game.Round-1) Diamond(x,56,4,"fff6cb");
-        }
-        Sprite("skull",884,56,26);
-        Diamond(957,38,12,Mint);Text($"{game.Runes}",977,38,24,Mint);
-        Dot(1048,39,13,"ffce59");Dot(1048,39,9,"da8935");Diamond(1048,39,6,"ffe598");
-        Text($"{game.Gold}",1069,38,24,Gold);
-        Button(1192,38,105,43,"Gear",()=>sheet=Sheet.Gear,false,true,17);
-        Button(1290,38,60,43,"?",()=>sheet=Sheet.Guide);
-        Button(1373,38,78,43,"II",()=>sheet=Sheet.Pause);
-    }
 }

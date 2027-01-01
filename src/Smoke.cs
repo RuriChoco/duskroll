@@ -63,11 +63,18 @@ public partial class Battle
             await Pad(JoyButton.A);
             if(lesson!=0 || stage!=Stage.Playing) throw new Exception("Travel");
             Capture("crossroads");
-            await Press(Key.M);
+            await Click(1286,52);
             if(sheet!=Sheet.Routes) throw new Exception("Overview");
             Capture("routes");
             await Pad(JoyButton.B);
-            await Press(Key.T);
+            await Press(Key.M);
+            if(sheet!=Sheet.Routes) throw new Exception("Route shortcut");
+            await Press(Key.Escape);
+            await Click(972,762);
+            if(lesson>=0) throw new Exception("Skip tutorial");
+            await Click(66,62);
+            if(sheet!=Sheet.Gear) throw new Exception("Portrait");
+            await Press(Key.Escape);
             await Stick(-1);
             await Stick(0);
             while(walker!=Point(game.Hero)) await Frame();
@@ -88,29 +95,38 @@ public partial class Battle
             while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
             if(game.Nearby!=forge) throw new Exception("Pathfinding");
             Capture("forge");
-            await Pad(JoyButton.A);
+            await Click(720,741);
             if(game.Phase!=Phase.Visit) throw new Exception("Interaction");
             await Click(962,336);
             if(game.Runes!=0) throw new Exception("Craft");
             await Click(720,673);
             if(game.Phase!=Phase.Roll) throw new Exception("Combat");
+            Capture("roll");
             await Pad(JoyButton.LeftShoulder);
             while(rolling>0) await Frame();
             if(game.Phase!=Phase.Play || music.Stream!=watches) throw new Exception("Roll");
             Capture("arena");
+            await Pad(JoyButton.X);
+            if(target!=1 || inspectTime<=0) throw new Exception("Target inspection");
+            await Pad(JoyButton.DpadRight);
+            if(skill!=3) throw new Exception("Bolt selection");
+            await Pad(JoyButton.B);
+            await Press(Key.I);
+            Capture("equipment");
+            await Press(Key.Escape);
             await Click(626,434);
             while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
             if(game.Hero!=new Cell(4,3)) throw new Exception("Move");
-            await Pad(JoyButton.DpadUp);
+            await Click(666,729);
             if(game.DamageRoll==0 && game.Accuracy==0) throw new Exception("Spell");
             Capture("spell");
             for(int step=0;step<60 && BattleActive;step++)
             {
                 if(game.Phase==Phase.Roll)
                 {
-                    await Press(Key.Space);
+                    await Click(1209,732);
                     while(rolling>0) await Frame();
-                    if(game.Phase!=Phase.Play) throw new Exception("Keyboard roll");
+                    if(game.Phase!=Phase.Play) throw new Exception("HUD roll");
                 }
                 int close=Array.FindIndex(game.Foes,f=>f.Alive && f.Place.Distance(game.Hero)==1);
                 if(close>=0)
@@ -126,6 +142,10 @@ public partial class Battle
             await Press(Key.Enter);
             if(game.Round!=2 || game.Phase!=Phase.Travel) throw new Exception("Progression");
             await Pad(JoyButton.Start);
+            if(sheet!=Sheet.Pause) throw new Exception("Controller pause");
+            await Pad(JoyButton.B);
+            await Click(1386,52);
+            if(sheet!=Sheet.Pause) throw new Exception("Pause");
             await Click(720,605);
             await Click(874,484);
             if(stage!=Stage.Menu) throw new Exception("Return");

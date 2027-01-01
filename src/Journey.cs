@@ -238,14 +238,16 @@ public partial class Battle
     void Tutorial()
     {
         string instruction=lesson switch {
-            0 => "Walk to a landmark or click its sign. Interact nearby to commit to that path.",
-            1 => "Roll the d20 for mana. Red numbers show attacks due at the end of your turn.",
-            2 => "Move up to 3 steps. Firestorm hits nearby foes. Strike hits an adjacent target.",
-            _ => "Attack rolls of 4+ hit. Guard reduces damage. Foes outside attack range advance."
+            0 => controller?"Choose a trail. Move with the left stick or click a landmark.":$"Choose a trail. Move with {MoveHint} or click a landmark.",
+            1 => "Roll for mana. Red numbers warn of incoming attacks.",
+            2 => "Move up to 3 steps. Strike up close or cast Firestorm.",
+            _ => "A 4+ hits. Use Guard to block incoming damage."
         };
-        Panel(116,87,1208,54,"13132df8",Brass);
-        Text($"Guide {lesson+1}/4",140,114,20,Gold);
-        Text(instruction,254,114,21,Cream,false,false,850);
-        Button(1218,112,182,37,lesson==3?"Got it":"Skip tutorial",FinishLesson,lesson==3,true,16);
+        float y=Exploring?762:105;
+        Panel(387,y-24,666,48,Glass,Brass,20);
+        Text(instruction,411,y,21,Cream,false,false,475);
+        bool hot=Hot(899,y-22,148,44,FinishLesson);
+        Line(897,y-12,897,y+12,Rim);
+        Label(lesson==3?"Got it":"Skip tutorial",972,y,18,hot?Cream:Gold);
     }
 }

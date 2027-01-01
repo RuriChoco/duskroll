@@ -220,7 +220,15 @@ public partial class Battle : Node2D
 		{
 			int tick = (int)(rolling*12);
 			rolling -= (float)delta;
-			if (rolling <= 0) { game.Roll(); if(lesson>=0) lesson=2; NextTarget(0); Sound(760); }
+			if (rolling <= 0)
+			{
+				game.Roll();
+				if(lesson>=0) lesson=2;
+				if(game.Die==20) Notice("Natural 20!  +2 attack damage this turn.");
+				else noticeTime=0;
+				NextTarget(0);
+				Sound(760);
+			}
 			else if (tick != (int)(rolling*12)) Sound(120+tick*19);
 		}
 		if(stage==Stage.Playing && sheet==Sheet.None) UpdateField((float)delta);
@@ -255,11 +263,9 @@ public partial class Battle : Node2D
 	{
 		if (game.Phase is Phase.Travel or Phase.Visit) Forest();
 		else Arena();
-		Header();
 		if (BattleActive || game.Phase==Phase.Travel)
 		{
-			FieldHud();
-			if(lesson>=0) Tutorial();
+			if(sheet==Sheet.None) FieldHud();
 		}
 		else
 		{

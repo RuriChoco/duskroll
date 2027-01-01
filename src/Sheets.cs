@@ -106,9 +106,10 @@ public partial class Battle
         }
         if(sheet==Sheet.Pause)
         {
-            Window("Paused",552,558);
-            Button(720,281,328,56,"Resume",Back,true);
-            Button(720,362,328,56,"How to play",()=>sheet=Sheet.Guide);
+            Window("Paused",552,658);
+            Button(720,204,328,56,"Resume",Back,true);
+            Button(720,284,328,56,"Equipment",()=>sheet=Sheet.Gear);
+            Button(720,364,328,56,"How to play",()=>sheet=Sheet.Guide);
             Button(720,443,328,56,"Settings",()=>sheet=Sheet.Settings);
             Button(720,524,328,56,"New run",()=>sheet=Sheet.Restart);
             Button(720,605,328,56,"Main Menu",()=>sheet=Sheet.Leave);
@@ -122,18 +123,26 @@ public partial class Battle
         }
         if(sheet==Sheet.Gear)
         {
-            Window("Equipment",780,530);
+            Window("Equipment",780,690);
+            Label($"{game.Gold} gold     •     {game.Runes} runes",720,187,21,Gold);
             for(int i=0;i<2;i++)
             {
-                int y=310+99*i;
+                int y=250+84*i;
                 var item=game.Equipped[i];
                 Sprite(i==0?"strike":"guard",420,y,72);
                 Text(item?.Name ?? (i==0 ? "No blade" : "No mail"),480,y-17,23,Cream,true);
                 Text(item?.Effect ?? "Visit a trader on the trail.",480,y+17,21,Pale);
             }
-            Label("Two Ash pieces: +1 to attacks.    Two Oak pieces: +3 armor.",720,503,21,Gold);
-            Label(game.Matching ? $"{game.Equipped[0]?.Set} set bonus active!" : "Match both pieces to activate a set bonus.",720,541,20,Mint);
-            Button(720,606,200,54,"Back",Back,true);
+            Label("Two Ash pieces: +1 to attacks.    Two Oak pieces: +3 armor.",720,404,21,Gold);
+            if(game.Matching) Label($"{game.Equipped[0]?.Set} set bonus active!",720,435,20,Mint);
+            if(BattleActive)
+            {
+                Label(Forecast(game.Sky),720,479,21,Blue);
+                for(int i=0;i<4;i++)
+                    Label(SkillDetail(i),720,518+i*34,20,Cream);
+            }
+            else Label("Visit the forge to improve a skill for this run.",720,530,21,Pale);
+            Button(720,683,200,54,"Back",Back,true);
         }
         if(sheet==Sheet.Guide)
         {
@@ -141,14 +150,14 @@ public partial class Battle
             (string title,string note)[] tips=[
                 ("The crossing","Walk to a landmark and interact. M shows routes. Move at most one lane per bell."),
                 ("Travel","Trader: buy gear. Forge: improve skills. Other crossings offer risks or rewards."),
-                ("Movement","Use WASD, click tiles or use the left stick. Each combat turn allows 3 steps."),
+                ("Movement","Use WASD, click mint dots or use the left stick. Each combat turn allows 3 steps."),
                 ("Roll","1–7 gives 3 mana. 8–15 gives 4. 16–20 gives 5. A 20 adds 2 attack damage."),
                 ("Attacks","A d20 of 4+ hits. A 20 doubles the damage die. Guard always works."),
                 ("Targeting","Click an enemy or cycle targets. Strike and Bolt need a target. Range includes diagonals."),
-                ("Defense","Red enemies strike at turn end. Others advance two tiles. Guard blocks damage."),
+                ("Defense","Red numbers mark attackers. Orange on your HP bar shows the damage you’ll take."),
                 ("Weather","Sun: +2 fire. Rain: −2 fire, +3 Bolt. Frost: +4 Guard. Storm: +2 Strike, −2 Guard."),
                 ("New heroes","Survive ten waves to rescue Mira. Clearing three unlocks the Ember Mage."),
-                ("Controls","See Settings → Controls for bindings. Navigate menus with arrows or D-pad.")
+                ("Details","Click your portrait for gear and skill rolls. Change bindings in Settings → Controls.")
             ];
             for(int i=0;i<tips.Length;i++)
             {
