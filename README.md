@@ -1,10 +1,10 @@
-# Duskroll
+# Duskroll — Vale Expedition
 
-A ten-round card roguelite for Windows x64. Roll a d20, read the weather and spend your mana before the surviving enemies strike back. Built in Godot 4.8 with C# and .NET 10.
+A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows demo](https://github.com/RuriChoco/duskroll/releases/download/v0.2.0/Duskroll-v0.2.0-win-x64.zip)** · [Design notes and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.0/Duskroll-v0.3.0-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
 
-![Duskroll: The Tenth Bell title screen](docs/menu.png)
+![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
 ## Chapter I: The Last Ferry
 
@@ -16,24 +16,42 @@ Extract the entire ZIP, open the `Duskroll` folder and run `Duskroll.exe`. Keep 
 
 Wine 11.0 stable was used for compatibility testing with the OpenGL renderer. From inside the extracted folder, run `wine Duskroll.exe`. No Wine overrides or extra runtime installers are required for the game. Native Windows has not been tested.
 
-Choose **New Game**, then **Knight**. The tutorial guides your first turn. **Skip Tutorial** keeps your current turn and skips the lesson on future runs. Turn it back on under **Settings**. The loading intro accepts a click or keypress once assets are ready.
+Choose **New Game → Knight**. Open **Routes** to preview all ten crossings. Follow a trail with WASD or the left stick, or click a landmark to walk there. Select **Visit** while nearby. This commits to that lane and its weather. On the next crossing you can stay in your lane or move one lane over.
 
-![Duskroll combat: three ability cards face three enemies across a valley at sunset.](docs/battle.png)
+![The route chart shows weather and services for each possible path](docs/routes.png)
 
-Click **Roll Dice** or press **Space**. A roll of 1–7 gives 3 mana, 8–15 gives 4, and 16–20 gives 5. A natural 20 also adds 2 damage to both attacks this turn.
+Trade gold for gear or healing at a trader, spend runes at a forge, or choose the third landmark: a shrine, treasure or an elite fight in the ruins. Clear three waves to unlock the Ember Mage. Closing the game ends your run. The Mage unlock, controls, audio and tutorial settings persist. Enable or skip the guide under **Settings**.
 
-| Action | Key | Effect |
+## Combat
+
+![Three enemies and the Knight on a turn-based field](docs/arena.png)
+
+Roll for mana: 1–7 gives 3, 8–15 gives 4, and 16–20 gives 5. A natural 20 adds 2 attack damage this turn. Move up to three steps before or between actions. Each attack makes another d20 roll: **1–3 misses, 4–19 hits, 20 doubles the damage die**. Range includes diagonals. Red numbers show which foes will hit you if you end your turn here. Other foes advance instead.
+
+| Skill | Mana | Effect before bonuses |
 | --- | --- | --- |
-| Strike | `1`, then `1`–`3` | Spend 1 mana to hit one enemy, numbered top to bottom. |
-| Firestorm | `2` | Spend 2 mana to hit all enemies. |
-| Guard | `3` | Spend 1 mana to block damage once per turn. |
-| End turn | `Enter` | Let the surviving enemies attack. Happens automatically at zero mana. |
-| Equipment / help | `I` / `H` | Inspect set bonuses or open the rules. |
-| Pause / cancel | `Esc` or right-click | Cancel targeting, close a panel or open the pause menu. |
+| Strike | 1 | d8 + 4 against an adjacent foe |
+| Firestorm | 2 | d6 + 3 against all foes within four tiles, using one shared attack roll |
+| Guard | 1 | d4 + 6 block, once per turn; always succeeds |
+| Bolt | 2 | d12 + 4 against a target within seven tiles |
 
-Card values include weather and gear bonuses. **Incoming** shows how much health you would lose if you ended the turn now. On a sunny first turn, try Firestorm followed by Strike on a wounded goblin.
+Click a glowing tile to move. Click an enemy to strike, or select Bolt before clicking. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
 
-At camp, spend gold on better gear or a potion. Spend a rune card to attempt an upgrade for the current run. Clear round 3 to unlock the Ember Mage, then choose **New Run** from the pause menu or **New Game** from the main menu. Only the unlock, audio preferences and tutorial setting persist across launches. Closing the game ends the run.
+## Default controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Navigate menus / confirm | Arrows / Enter | D-pad / A |
+| Move | WASD | Left stick |
+| Routes | M | Click right stick |
+| Visit / attack selected target | E | A |
+| Roll / end turn | Space / Enter | LB / RB |
+| Strike / Firestorm / Guard / Bolt | 1 / 2 / 3 / 4 | D-pad left / up / down / right |
+| Cycle target | Tab | X |
+| Gear / dismiss guide | I / T | Y / Back |
+| Pause / cancel | Esc or right-click | Start / B |
+
+Use **Settings → Controls** to rebind gameplay keys and gamepad buttons. Choosing a binding already in use swaps the two. Menu navigation, stick movement and reserved shortcuts stay fixed. The controller smoke test uses simulated events; physical hardware testing is pending.
 
 ## Soundtrack
 
@@ -60,8 +78,8 @@ dotnet run --project tests/Rules.csproj
 wine build/Duskroll/Duskroll.exe -- --smoke-test
 ```
 
-The first command checks profile parsing, combat rules and 1,000 seeded runs. The second opens a game window, tests menu navigation, audio controls, tutorial completion and skipping, combat, crafting and shopping. It saves screenshots in Godot's `user://` directory, leaves the player's profile alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending and starts a run with the unlocked Mage.
+The first command checks profile parsing, 3,000 routes, combat rules and 1,000 seeded runs. The second opens a game window and checks controls, menus, movement, route selection, crafting and combat through the next crossing. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending and starts a run with the unlocked Mage.
 
-`src/Run.cs` holds the game rules. `Battle.cs` handles input, audio and saves. The other partial class files render the board, die and menus. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
+`src/Run.cs` holds combat and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles; `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
 
 See [Security](SECURITY.md) for the limits of offline saves and public releases.

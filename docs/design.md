@@ -1,27 +1,33 @@
-# First playtest: the road through the vale
+# Vale Expedition: rules and probabilities
 
-The strongest decision in the sketch is whether to spend your last mana killing a foe or blocking the next hit. Putting the enemy's attack, the final card values and the incoming damage on one screen lets a player work out the trade. The die changes the budget for that choice. Attacks always connect.
+## Planning the crossing
 
-This demo interprets the three cards on the left as reusable actions belonging to one hero. There is no draw pile. A round is a group of three enemies; a turn is one roll and its actions. The run ends after ten rounds or when health reaches zero. The Knight has 65 HP. The second hero, the Ember Mage, trades 13 HP for +2 Firestorm damage.
+Each run generates ten forest maps in advance. The route chart reveals all landmarks and their weather. Moving to the center lane keeps all three lanes open at the next bell. Choosing an outside lane closes the opposite lane for one bell. Walking to a landmark lets you inspect it; visiting commits you to that path.
 
-## What changes each round
+Each map has a trader, a forge and one of three other destinations. The generator scatters trees and boulders, then cuts three trails through the forest and builds bridges over the river. The first center trail is always sunny.
 
-- Round one is sunny and introduces a goblin, a skeleton and a slime. Later waves also include cave bats. Every round has an independent 0.5% chance to replace the last enemy with a loot goblin of variable strength carrying 5–80 bonus gold.
-- Sun adds 2 Firestorm damage. Rain subtracts 2. Frost adds 4 block. Storms add 2 Strike damage and subtract 2 block. The weather stays fixed for the encounter.
-- Each victory awards gold and one rune card. A trader restocks two randomized pieces of gear and a healing potion at each camp. Gear level and price rise with round number. Buying gear replaces the current item in its slot. A matched Ash set adds 1 damage to both attacks. A matched Oak set blocks 3 extra damage each turn.
-- Crafting consumes a rune card and has a 75% chance to add 1 power to the selected ability for the run. Failure discards the rune. Keeping the three core abilities available prevents a string of failed crafts from taking away every attack.
-- The final wave rolls once: 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King, 10% regular enemies. The absence of a boss still leaves a final battle.
+| Landmark | Effect before battle |
+| --- | --- |
+| Trader | Buy a blade, mail or an 18 HP potion. Gear replaces whatever is in its slot. |
+| Forge | Spend one rune for a 75% chance to add 1 power to a skill for the rest of the run. |
+| Shrine | Recover up to 22 HP. |
+| Treasure | Collect 18–40 gold and one rune. |
+| Ruins | Fight a Gatekeeper in the first enemy slot for double base gold. |
 
-![Camp with the wandering trader and card forge](camp.png)
+## Battle
 
-## Questions for the next playtest
+The Knight starts with 65 HP. Clearing wave three unlocks the Ember Mage for future runs. She has 52 HP and gets +2 to Firestorm and Bolt. Both heroes start with 35 gold and a rune.
 
-1. Can a new player predict the health loss before clicking End Turn? Watch whether they notice the sword numbers and the Incoming total.
-2. Does Firestorm remain the obvious choice in rain or with two enemies left? Compare single-target purchases against area upgrades before adding more cards.
-3. Is a failed craft exciting or frustrating? Track how many runes players leave unused at the last camp.
+Roll a d20 for mana and take up to three steps per turn. Rolls of 1–7 grant three mana, 8–15 grant four, and 16–20 grant five. A natural 20 adds two attack damage for the turn. Movement uses four directions. Attack range counts diagonals, so Strike can reach all eight surrounding tiles. Rocks block movement; spells can travel over them.
 
-## Chapter structure
+Each legal attack costs mana and rolls a separate d20. A miss (15%) deals zero. A normal hit (80%) adds the damage die to the displayed bonus. A critical hit (5%) doubles the rolled die before adding the bonus. For example, a critical Strike rolling 6 on the d8 with +4 power deals 16 damage. Firestorm shares one hit and damage result across all targets in range. Guard always succeeds and rolls a d4 for block.
 
-Chapter I follows the last ferry out of the vale. The player hears a bell after each victory, and the trader reports what is happening on the river. Clearing the tenth wave resolves the rescue across every boss variant. A second die leaves a question for the next chapter.
+Sun adds 2 Firestorm damage. Rain subtracts 2 Firestorm damage and adds 3 Bolt damage. Frost adds 4 block. Storms add 2 Strike damage and subtract 2 block. Blades increase Strike damage and mail reduces incoming damage. Two Ash pieces add 1 attack damage. Two Oak pieces block 3 extra damage each turn.
 
-The tutorial uses the first three mana of an ordinary first turn. It teaches the roll, Firestorm and targeted Strike. A player who skips mid-turn keeps the roll, damage and remaining mana. A larger deck, inventory storage and mid-run saves are outside this build.
+At zero mana or **End Turn**, enemies already in range attack. Skeletons reach four tiles, kings and Gatekeepers reach two, and other enemies reach one. Armor and Guard reduce the combined damage. **Incoming** shows the resulting health loss. Enemies outside range advance up to two steps and wait until the next turn to attack.
+
+## The ten bells
+
+Each victory awards 13–20 gold plus the wave number, one rune and up to 5 HP. Each wave has a 0.5% chance to replace the third enemy with a loot goblin carrying an additional 5–80 gold. The tenth wave rolls for its second enemy: 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King and 10% ordinary monster.
+
+Clearing all ten waves resolves Mira's rescue and reveals a second die. A defeat ends the run. Only preferences, bindings and hero unlocks persist.

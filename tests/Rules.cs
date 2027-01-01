@@ -1,13 +1,9 @@
 using Duskroll;
 
-static void Check(bool condition, string label)
+static void Check(bool condition,string label)
 {
-    if (!condition) throw new Exception(label);
+    if(!condition) throw new Exception(label);
 }
-var rolls = Enumerable.Range(0,100).Select(Run.Boss).ToArray();
-Check(rolls.Count(r=>r==Rank.Ancient)==2 && rolls.Count(r=>r==Rank.Elite)==8 &&
-      rolls.Count(r=>r==Rank.Normal)==10, "Boss probabilities");
-var invalid = new Run();
 string profile=Path.GetTempFileName();
 try
 {
@@ -24,79 +20,120 @@ try
     }
 }
 finally { File.Delete(profile); }
-invalid.Play(0,0);
-invalid.Continue();
-Check(invalid.Foes[0].Hp==13 && invalid.Round==1 && invalid.Mana==0, "Out-of-phase action");
-invalid.Roll();
-int mana=invalid.Mana;
-invalid.Roll();
-invalid.Play(0,-1);
-invalid.Play(0,3);
-invalid.Play(-1);
-invalid.Play(int.MaxValue);
-Check(mana==invalid.Mana, "Reroll or missing target");
-int nextHit=invalid.Incoming;
-invalid.Play(2);
-invalid.Play(2);
-Check(invalid.Incoming==nextHit-8 && invalid.Mana==mana-1, "Guard stacks");
-invalid.EndTurn();
-Check(invalid.Hp==invalid.MaxHp-nextHit+8 && invalid.Block==0, "Damage resolution");
-while(invalid.Phase!=Phase.Lost) { invalid.Roll();invalid.EndTurn(); }
-Check(invalid.Hp==0 && new Run().Hp==65,"Death");
-
-// Simple repeatable strategy to detect unwinnable encounters, progression bugs or stale state.
-var skies = new HashSet<Weather>();
-var dice = new HashSet<int>();
-int goblins=0,failedCrafts=0,sets=0;
+var ranks=Enumerable.Range(0,100).Select(Run.Boss).ToArray();
+Check(ranks.Count(x=>x==Rank.Ancient)==2 && ranks.Count(x=>x==Rank.Elite)==8 &&
+    ranks.Count(x=>x==Rank.Normal)==10,"Boss distribution");
+var stops=new HashSet<Stop>();
+for(int seed=0;seed<1000;seed++)
+{
+    var map=new Crossroads(seed,1);
+    Check(map.Routes.Select(r=>r.Stop).Distinct().Count()==3,"Three choices");
+    foreach(var r in map.Routes)
+    {
+        stops.Add(r.Stop);
+        var path=map.Path(Crossroads.Spawn,r.Place+new Cell(0,1));
+        Check(path.Count>0 && path.All(map.Walkable) && path.Any(c=>map.At(c)==Tile.Bridge),"Connected crossings");
+    }
+}
+Check(stops.Count==5,"Special events");
+static void Visit(Run r,Stop stop)
+{
+    var route=r.Map.Routes.Where((_,i)=>r.Accessible(i)).First(x=>x.Stop==stop);
+    r.Visit();
+    r.EnterRound();
+    Check(r.Phase==Phase.Travel && !r.Move(route.Place),"Remote visits");
+    for(int i=0;i<3;i++)
+    {
+        if(r.Accessible(i)) continue;
+        foreach(var cell in r.Map.Path(r.Hero,r.Map.Routes[i].Place+new Cell(0,1)))
+            Check(r.Move(cell),"Explore locked path");
+        r.Visit();
+        Check(r.Phase==Phase.Travel && r.Choice==null,"Reject disconnected path");
+    }
+    foreach(var cell in r.Map.Path(r.Hero,route.Place+new Cell(0,1)))
+        Check(r.Move(cell),"Travel movement");
+    Check(!r.Move(route.Place),"Landmark is solid");
+    r.Visit();
+    int gold=r.Gold,runes=r.Runes;
+    r.Visit(); r.Forge(-1);r.Forge(4);r.Buy(3);r.Buy(-1);
+    if(stop!=Stop.Trader) r.Buy(0);
+    if(stop!=Stop.Forge) r.Forge(0);
+    Check(r.Choice==route && r.Phase==Phase.Visit && r.Gold==gold && r.Runes==runes,"Service restrictions");
+}
+var sample=new Run(false,new Random(4));
+Visit(sample,Stop.Trader);
+sample.Buy(0);
+int balance=sample.Gold;
+sample.Buy(0);
+Check(sample.Gold==balance && sample.Equipped[0]!=null,"No repeated purchases");
+sample.EnterRound();
+sample.Roll();
+int mp=sample.Mana;
+sample.Roll(); sample.Play(-1);sample.Play(4);sample.Play(0,0);sample.Play(3,7);
+Check(sample.Mana==mp && sample.Steps==3 && !sample.Move(new(5,3)),"No teleport, reroll or illegal attacks");
+Check(sample.Move(new(4,3)) && sample.Move(new(4,4)) && !sample.Move(new(5,4)) &&
+      sample.Move(new(4,3)) && !sample.Move(new(4,4)),"Step limit and unit collision");
+sample.Play(2);
+sample.Play(2);
+Check(sample.Block is >=7 and <=10 && sample.Mana==mp-1,"Guard once");
+while(sample.Phase!=Phase.Lost) { sample.Roll(); sample.EndTurn(); }
+Check(sample.Hp==0,"Loss");
+int crits=0,misses=0,goblins=0;
+var dice=new HashSet<int>();
 foreach(bool mage in new[]{false,true})
 {
     int wins=0;
     for(int seed=0;seed<500;seed++)
     {
         var r=new Run(mage,new Random(seed));
-        for(int step=0;step<500 && r.Phase is not (Phase.Won or Phase.Lost);step++)
+        for(int step=0;step<800 && r.Phase is not (Phase.Won or Phase.Lost);step++)
         {
-            if(r.Phase==Phase.Camp)
+            if(r.Phase==Phase.Camp) r.Continue();
+            if(r.Phase==Phase.Travel)
             {
-                int gold=r.Gold;
-                r.Forge(-1);
-                r.Forge(3);
-                r.Buy(-1);
-                r.Buy(2);
-                r.Roll();
-                r.EndTurn();
-                Check(r.Runes==1 && r.Gold==gold && r.Phase==Phase.Camp,"Rejected camp commands");
-                if(r.Hp<r.MaxHp-10) r.Heal();
-                foreach(int slot in new[]{1,0})
-                    if(r.Offers[slot]!.Level>(r.Equipped[slot]?.Level??0)) r.Buy(slot);
-                if(r.Matching) sets++;
-                int bonus=r.Upgrades.Sum();
-                r.Forge(1);
-                if(r.Upgrades.Sum()==bonus) failedCrafts++;
-                Check(r.Gold>=0 && r.Runes==0 && r.Hp<=r.MaxHp,"Camp resources");
-                int round=r.Round;
-                r.Continue();
-                Check(r.Round==round+1 && r.Phase==Phase.Roll && r.Mana==0 && r.Turn==1,"Round progression");
+                var stop=r.Round%2==1 ? Stop.Forge : Stop.Trader;
+                var options=r.Map.Routes.Where((_,i)=>r.Accessible(i)).Select(n=>n.Stop).ToArray();
+                if(!options.Contains(stop)) stop=options.First();
+                if(r.Hp<r.MaxHp-20 && options.Contains(Stop.Shrine)) stop=Stop.Shrine;
+                Visit(r,stop);
+                if(stop==Stop.Trader)
+                {
+                    if(r.Hp<r.MaxHp-8) r.Heal();
+                    foreach(int slot in new[]{1,0})
+                        if(r.Offers[slot]!.Level>(r.Equipped[slot]?.Level??0)) r.Buy(slot);
+                }
+                if(stop==Stop.Forge)
+                    while(r.Runes>0) r.Forge(1);
+                r.EnterRound();
+                if(r.Foes.Any(f=>f.Sprite=="loot")) goblins++;
             }
-            if(r.Phase==Phase.Roll)
+            if(r.Phase==Phase.Roll) r.Roll();
+            var living=r.Foes.Where(f=>f.Alive).ToArray();
+            Check(living.Select(f=>f.Place).Distinct().Count()==living.Length && r.Open(r.Hero),"Occupancy");
+            int target=Array.IndexOf(r.Foes,living.MinBy(f=>f.Place.Distance(r.Hero)*1000+f.Hp));
+            for(int i=0;i<3 && !r.InRange(0,target);i++)
             {
-                if(r.Turn==1 && r.Foes.Any(f=>f.Sprite=="loot")) goblins++;
-                skies.Add(r.Sky);
-                r.Roll();
-                dice.Add(r.Die);
-                Check(r.Die is >=1 and <=20 && r.Mana is >=3 and <=5,"Roll range");
+                var from=r.Hero;
+                var next=Cell.Directions.Select(d=>from+d).Where(r.Open)
+                    .MinBy(c=>c.Distance(r.Foes[target].Place));
+                if(!r.Move(next)) break;
             }
-            int count=r.Foes.Count(f=>f.Alive);
-            int target=Array.FindIndex(r.Foes,f=>f.Alive && f.Hp==r.Foes.Where(x=>x.Alive).Min(x=>x.Hp));
-            if(r.CanPlay(1) && count*r.Value(1)>=2*r.Value(0)) r.Play(1);
-            else if(r.CanPlay(2) && r.Mana==1 && r.Incoming>0 && r.Foes[target].Hp>r.Value(0)) r.Play(2);
-            else r.Play(0,target);
+            int card=r.CanPlay(1) && Enumerable.Range(0,3).Count(i=>r.InRange(1,i))>=2 ? 1 :
+                r.InRange(0,target) ? 0 : r.CanPlay(3) && r.InRange(3,target) ? 3 : 2;
+            if(!r.CanPlay(card)) { r.EndTurn();continue; }
+            int bonus=r.Value(card);
+            r.Play(card,target);
+            dice.Add(Run.Sides(card));
+            if(r.Accuracy==20) crits++;
+            if(r.Accuracy is >=1 and <=3) { misses++; Check(r.LastAmount==0,"Miss"); }
+            else Check(r.DamageRoll>=1 && r.DamageRoll<=Run.Sides(card) &&
+                       r.LastAmount==r.DamageRoll*(r.Accuracy==20?2:1)+bonus,"Damage calculation");
         }
-        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Round==10 && r.Hp>0),"Run ended");
+        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Round==10),"Terminal state");
         if(r.Phase==Phase.Won) wins++;
     }
     Console.WriteLine($"{(mage?"Mage":"Knight")} wins: {wins}/500");
-    Check(wins>0,"No wins");
+    Check(wins>0,"Winnable");
 }
-Check(skies.Count==4 && dice.Count==20 && goblins>0 && failedCrafts>0 && sets>0,"Event coverage");
-Console.WriteLine($"Rules passed. Goblins: {goblins}, failed crafts: {failedCrafts}, matching sets at camp: {sets}.");
+Check(crits>0 && misses>0 && goblins>0 && dice.Count==4,"Random event coverage");
+Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Critical hits: {crits}; misses: {misses}; goblins: {goblins}.");

@@ -6,7 +6,7 @@ namespace Duskroll;
 public partial class Battle
 {
     readonly AudioStreamPlayer music = new() { VolumeDb = -48 };
-    readonly string[] sprites = "vale knight mage strike fire guard goblin loot king skull slime bat".Split();
+    readonly string[] sprites = "vale knight mage strike fire guard goblin loot king skull slime bat actors terrain props".Split();
     AudioStreamOggVorbis ferry = null!, watches = null!;
     int loaded;
     bool skipIntro;
@@ -76,7 +76,7 @@ public partial class Battle
     {
         stage=Stage.Menu;
         sheet=Sheet.None;
-        aiming=false;
+        ResetField();
         lesson=-1;
         rolling=flash=recoil=0;
         buttons.Clear();
@@ -217,7 +217,7 @@ public partial class Battle
     }
     void Options()
     {
-        Window("Settings",700,533);
+        Window("Settings",700,628);
         Text("All audio",460,324,25);
         Button(872,324,215,52,mute?"Muted":"On",ToggleMute);
         Text("Soundtrack",460,408,25);
@@ -225,10 +225,10 @@ public partial class Battle
         Text("New game tutorial",460,492,25);
         Button(872,492,215,52,skipTutorial?"Skip":"Show",()=>{skipTutorial=!skipTutorial; Save();});
         Label("Music:  Ferry Lights   /   Ten Watches",720,554,19,Pale);
-        Button(720,612,188,54,"Back",Back,true);
+        Button(720,607,275,50,"Controls",()=>sheet=Sheet.Controls);
+        Button(720,672,188,50,"Back",Back,true);
     }
 
-    bool Allowed(int card) => lesson<0 || (lesson==1 && card==1) || (lesson==2 && card==0);
     void FinishLesson()
     {
         lesson=-1;
@@ -237,27 +237,15 @@ public partial class Battle
     }
     void Tutorial()
     {
-        // The first turn uses normal mana and damage, even if the player skips halfway.
         string instruction=lesson switch {
-            0 => "Roll the die. A higher roll gives you more mana to spend this turn.",
-            1 => "Play Firestorm for 2 mana. Sunlight adds 2 damage against every enemy.",
-            2 when !aiming => "Choose Strike. The blue gem shows its cost: 1 mana.",
-            2 => "Pick a wounded enemy. Defeated enemies can’t hit back.",
-            _ => "Guard reduces incoming damage. At zero mana, surviving enemies attack."
+            0 => "Walk to a landmark or click its sign. Interact nearby to commit to that path.",
+            1 => "Roll the d20 for mana. Red numbers show attacks due at the end of your turn.",
+            2 => "Move up to 3 steps. Firestorm hits nearby foes. Strike hits an adjacent target.",
+            _ => "Attack rolls of 4+ hit. Guard reduces damage. Foes outside attack range advance."
         };
-        Box(0,675,1440,135,Ink);
-        Line(0,675,1440,675,Gold);
-        Text($"First turn   •   {lesson+1} / 4",68,718,23,Gold,true);
-        Text($"Mana   {game.Mana} / 5",410,718,22,Blue);
-        Text($"Incoming   {game.Incoming}",602,718,22,Red);
-        Text(instruction,68,761,24,Cream,false,false,1045);
-        Button(1260,742,245,59,lesson==3?"Got it":"Skip Tutorial",FinishLesson,lesson==3);
-        if(rolling>0 || lesson==3) return;
-        int x=lesson==0?720:aiming?958:483;
-        int y=lesson==0?510:lesson==1?402:248;
-        float angle=lesson==0 ? Mathf.Pi/2 : aiming ? 0 : Mathf.Pi;
-        DrawSetTransform(V(x,y)+V(S(clock*6)*6,0).Rotated(angle),angle);
-        DrawColoredPolygon([V(-12,-13),V(11,0),V(-12,13)],C(Gold));
-        DrawSetTransform(Vector2.Zero);
+        Panel(116,87,1208,54,"13132df8",Brass);
+        Text($"Guide {lesson+1}/4",140,114,20,Gold);
+        Text(instruction,254,114,21,Cream,false,false,850);
+        Button(1218,112,182,37,lesson==3?"Got it":"Skip tutorial",FinishLesson,lesson==3,true,16);
     }
 }
