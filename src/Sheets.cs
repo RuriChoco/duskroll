@@ -63,10 +63,11 @@ public partial class Battle
     }
     void Camp()
     {
-        Window($"Bell {game.Round} rings",820,506);
+        Window($"Bell {game.Round} rings",865,506);
         Sprite("logo",720,315,92);
-        Label(game.Reward,720,393,25,Gold);
-        Label($"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,437,22,Mint);
+        Label(game.Reward,720,378,24,Gold);
+        Label(game.Find,720,418,22,Blue,false,792);
+        Label($"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,458,22,Mint);
         string tip = game.Round switch {
             1 => "A bell tolls across the water. The ferryman lights a lantern.",
             3 => "The Ember Mage joins the crossing. Choose her on your next run.",
@@ -123,26 +124,35 @@ public partial class Battle
         }
         if(sheet==Sheet.Gear)
         {
-            Window("Equipment",780,690);
-            Label($"{game.Gold} gold     •     {game.Runes} runes",720,187,21,Gold);
+            Window("Equipment",840,766);
+            Label($"{game.Gold} gold     •     {game.Runes} runes",720,144,21,Gold);
             for(int i=0;i<2;i++)
             {
-                int y=250+84*i;
+                int y=199+75*i;
                 var item=game.Equipped[i];
                 Sprite(i==0?"strike":"guard",420,y,72);
                 Text(item?.Name ?? (i==0 ? "No blade" : "No mail"),480,y-17,23,Cream,true);
                 Text(item?.Effect ?? "Visit a trader on the trail.",480,y+17,21,Pale);
             }
-            Label("Two Ash pieces: +1 to attacks.    Two Oak pieces: +3 armor.",720,404,21,Gold);
-            if(game.Matching) Label($"{game.Equipped[0]?.Set} set bonus active!",720,435,20,Mint);
+            Label("Two Ash pieces: +1 to attacks.    Two Oak pieces: +3 armor.",720,330,21,Gold);
+            if(game.Matching) Label($"{game.Equipped[0]?.Set} set bonus active!",720,357,20,Mint);
+            bool choose=game.Phase is Phase.Travel or Phase.Roll;
+            for(int i=0;i<game.Dice.Count;i++)
+            {
+                var die=game.Dice[i];
+                float x=720+(i-(game.Dice.Count-1)*.5f)*182;
+                Button(x,408,168,48,$"{die} die",()=>game.EquipDie(die),die==game.EquippedDie,choose,18);
+            }
+            Label($"{game.EquippedDie}: {Run.Perk(game.EquippedDie)}",720,462,22,Mint);
+            Label(choose?"Select a die before rolling. Find more after battles.":"Die locked until the next turn.",720,493,19,Pale);
             if(BattleActive)
             {
-                Label(Forecast(game.Sky),720,479,21,Blue);
+                Label(Forecast(game.Sky),720,538,21,Blue);
                 for(int i=0;i<4;i++)
-                    Label(SkillDetail(i),720,518+i*34,20,Cream);
+                    Label(SkillDetail(i),720,572+i*31,20,Cream);
             }
-            else Label("Visit the forge to improve a skill for this run.",720,530,21,Pale);
-            Button(720,683,200,54,"Back",Back,true);
+            else Label("Visit the forge to improve a skill for this run.",720,580,21,Pale);
+            Button(720,724,200,54,"Back",Back,true);
         }
         if(sheet==Sheet.Guide)
         {
@@ -150,19 +160,22 @@ public partial class Battle
             (string title,string note)[] tips=[
                 ("The crossing","Walk to a landmark and interact. M shows routes. Move at most one lane per bell."),
                 ("Travel","Trader: buy gear. Forge: improve skills. Other crossings offer risks or rewards."),
-                ("Movement","Use WASD, click mint dots or use the left stick. Move up to 3 steps per turn."),
-                ("Turn roll","1–7: 3 mana. 8–15: 4 mana. 16–20: 5 mana. Both d20s favor lower rolls."),
+                ("Movement","Use WASD, click mint dots or use the left stick. Check Steps beside your portrait."),
+                ("Initiative","4 mana per turn. Roll 8+ to act first in a wave. A 1 locks Guard for the turn."),
                 ("This turn","1–2: −2 damage. 3–5: −1 step. 16–19: −1 attack per foe. 20: +2 damage."),
-                ("Attacks","4+ hits. A 20 (1% chance) doubles the damage die. Guard always works."),
+                ("Tactics","6–9: +1 step but −2 Guard. 10–15: Bolt deals +2 damage until you move."),
+                ("Reroll","Before moving or playing a card, reroll for 1 mana, then 4 HP. Curses stay."),
+                ("Attacks","4+ hits. A 20 (1% chance) doubles the damage die. Guard rolls d4 without a hit check."),
                 ("Targeting","Click an enemy or cycle targets. Strike and Bolt need a target. Range includes diagonals."),
-                ("Defense","Red numbers mark attackers. Orange on your HP bar shows the damage you’ll take."),
+                ("Defense","Orange HP is at risk. Roll 10+ to parry 2, 16+ to dodge or 20 to counter for 5."),
+                ("Saves","After a hit, roll 9+ to resist poison, a hex or a daze. Conditions last one turn."),
                 ("Weather","Sun: +2 fire. Rain: −2 fire, +3 Bolt. Frost: +4 Guard. Storm: +2 Strike, −2 Guard."),
                 ("New heroes","Survive ten waves to rescue Mira. Clearing three unlocks the Ember Mage."),
-                ("Details","Click your portrait for gear and skill rolls. Change bindings in Settings → Controls.")
+                ("Luck","Find gold, runes or dice after battle. Equip a die from your portrait before rolling.")
             ];
             for(int i=0;i<tips.Length;i++)
             {
-                int y=158+i*47;
+                int y=154+i*38;
                 Text(tips[i].title,252,y,21,Gold);
                 Text(tips[i].note,428,y,21,Cream,false,false,755);
             }

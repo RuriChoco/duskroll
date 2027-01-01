@@ -78,7 +78,7 @@ public partial class Battle
         sheet=Sheet.None;
         ResetField();
         lesson=-1;
-        rolling=flash=recoil=0;
+        rolling=flash=0;
         buttons.Clear();
     }
     void Intro()
@@ -239,9 +239,9 @@ public partial class Battle
     {
         string instruction=lesson switch {
             0 => controller?"Choose a trail. Move with the left stick or click a landmark.":$"Choose a trail. Move with {MoveHint} or click a landmark.",
-            1 => "Roll for mana. Low rolls weaken or slow you for one turn.",
-            2 => $"Move up to {(game.Effect==TurnEffect.Slowed?2:3)} steps. Strike up close or cast Firestorm.",
-            _ => "A 4+ hits. Use Guard to block incoming damage."
+            1 => "Roll 8+ to act first. You get 4 mana every turn.",
+            2 => "Click mint dots to move. Strike up close or cast Firestorm.",
+            _ => "4+ hits. Guard reduces damage before your defense roll."
         };
         float y=Exploring?762:105;
         Panel(387,y-24,666,48,Glass,Brass,20);

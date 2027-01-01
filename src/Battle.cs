@@ -15,19 +15,18 @@ public partial class Battle : Node2D
 	bool unlocked, mute, noMusic, skipTutorial, testing;
 	int lesson = -1;
 	double clock;
-	float rolling, flash, recoil;
-	int damageTaken;
+	float rolling, flash;
 	int skill, target;
 	readonly List<Cell> struck = new();
-	string popup = "";
 	readonly Dictionary<string, Texture2D> art = new();
 	readonly List<(Rect2 box, Action action)> buttons = new();
 	readonly Dictionary<int, AudioStreamWav> sounds = new();
 	readonly AudioStreamPlayer audio = new();
 	readonly AudioStreamPlayer bell = new();
 	Font body = null!, title = null!;
-	bool BattleActive => game.Phase is Phase.Roll or Phase.Play;
-	bool CanInteract => stage == Stage.Playing && sheet == Sheet.None && rolling <= 0;
+	bool BattleActive => animating || game.Phase is Phase.Roll or Phase.Play or Phase.Reply;
+	bool Busy => rolling>0 || animating;
+	bool CanInteract => stage == Stage.Playing && sheet == Sheet.None && !Busy;
 	const string Profile = "user://profile.cfg";
 
 	public override void _Ready()
@@ -102,11 +101,12 @@ public partial class Battle : Node2D
 		stage = Stage.Playing;
 		sheet = Sheet.None;
 		ResetField();
-		rolling = flash = recoil = 0;
+		rolling = flash = 0;
 	}
 	void Roll()
 	{
-		if (!CanInteract || game.Phase != Phase.Roll) return;
+		if (!CanInteract || game.Phase!=Phase.Roll && !game.CanReroll) return;
+		retry=game.CanReroll;
 		rolling = RollDuration;
 		noticeTime=0;
 		Sound(160);
@@ -122,47 +122,33 @@ public partial class Battle : Node2D
 			if(struck.Count==0) { Notice("No enemies within four tiles."); return; }
 		}
 		else struck.Add(card==2 ? game.Hero : game.Foes[victim].Place);
-		int before = game.Hp;
-		path.Clear();
-		noticeTime=0;
 		effect=card;
-		origin=game.Hero;
-		if(game.Mana==Run.Cost(card)) BeginEnemyMove();
-		game.Play(card, victim);
-		if(game.Phase==Phase.Roll) AnimateEnemies();
-		popup=game.LastAmount==0?"Miss":(card==2 ? "+" : "-")+game.LastAmount;
+		victimIndex=victim;
+		StartMotion(false);
+	}
+	void FinishAction()
+	{
 		if (!mute && game.Phase is Phase.Camp or Phase.Won) bell.Play();
-		if(lesson>=0) lesson=3;
+		if(lesson>=0 && !replying) lesson=3;
 		if(game.Phase==Phase.Camp && lesson>=0) FinishLesson();
 		if(game.Phase==Phase.Won) stage=Stage.Epilogue;
-		if (game.Hp < before) Hurt(before-game.Hp);
 		if (!unlocked && game.Phase == Phase.Camp && game.Round >= 3)
 		{
 			unlocked = true;
 			Save();
 		}
-		flash = .55f;
 		skill=0;
 		NextTarget(0);
 		buttons.Clear();
-		Sound(game.Hp < before ? 87 : card == 2 ? 640 : 206);
+		if(game.Phase==Phase.Reply) StartMotion(true);
 	}
 	void End()
 	{
 		if(!CanInteract || game.Phase!=Phase.Play) return;
 		path.Clear();
 		skill=0;
-		int before=game.Hp;
-		BeginEnemyMove();
 		game.EndTurn();
-		AnimateEnemies();
-		if(game.Hp<before) Hurt(before-game.Hp);
-		Sound(90);
-	}
-	void Hurt(int damage)
-	{
-		recoil = .60f;
-		damageTaken = damage;
+		StartMotion(true);
 	}
 	void Back()
 	{
@@ -192,7 +178,7 @@ public partial class Battle : Node2D
 			return;
 		}
 		if(input is InputEventMouse pointer) cardPointer=pointer.Position;
-		if (rolling > 0) return;
+		if (Busy) return;
 		if(binding>=0) { CaptureBinding(input); return; }
 		if(input is InputEventMouseMotion motion && motion.Relative.LengthSquared()>0)
 		{
@@ -209,7 +195,7 @@ public partial class Battle : Node2D
 			if(card>=0)
 			{
 				Sound(510);
-				if(game.Phase==Phase.Roll) Notice("Roll for mana first.");
+				if(game.Phase==Phase.Roll) Notice("Roll the d20 first.");
 				else Select(card);
 				return;
 			}
@@ -230,8 +216,8 @@ public partial class Battle : Node2D
 		if(stage==Stage.Loading) LoadStep();
 		else UpdateScore((float)delta);
 		flash -= (float)delta;
-		recoil -= (float)delta;
 		if (rolling > 0) AdvanceRoll((float)delta);
+		else if(animating) AdvanceMotion((float)delta);
 		if(stage==Stage.Playing && sheet==Sheet.None) UpdateField((float)delta);
 		QueueRedraw();
 	}
@@ -257,7 +243,7 @@ public partial class Battle : Node2D
 			focus=Math.Clamp(focus,0,buttons.Count-1);
 			DrawRect(buttons[focus].box.Grow(5),C(Mint),false,3);
 		}
-		Input.SetDefaultCursorShape(rolling <= 0 && (CardAt(mouse)>=0 || buttons.Any(b => b.box.HasPoint(mouse)))
+		Input.SetDefaultCursorShape(!Busy && (CardAt(mouse)>=0 || buttons.Any(b => b.box.HasPoint(mouse)))
 			? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
 	}
 	void Board()

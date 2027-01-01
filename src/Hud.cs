@@ -117,7 +117,7 @@ public partial class Battle
             int block=game.Block+game.Armor;
             if(game.Incoming>0 || block>0)
             {
-                string danger=game.Incoming>0?$"Incoming {game.Incoming}":"Safe";
+                string danger=game.Incoming>0?$"At risk: {game.Incoming} HP":"Safe";
                 Caption(block>0?$"{block} block   •   {danger}":danger,122,game.Incoming>0?Red:Mint,170);
             }
         }
@@ -261,7 +261,7 @@ public partial class Battle
 
     int CardAt(Vector2 mouse)
     {
-        if(mouse.Y<621 || !BattleActive || MenuInput || rolling>0) return -1;
+        if(mouse.Y<621 || !BattleActive || MenuInput || Busy) return -1;
         // Keep the original corner under the pointer active as the card straightens.
         if(hoveredCard>=0 && (OverCard(hoveredCard,lift[hoveredCard],mouse) ||
             OverCard(hoveredCard,0,mouse))) return hoveredCard;
@@ -298,7 +298,7 @@ public partial class Battle
         {
             string stat=i==2?"block":"damage";
             Label($"{SkillDice(i)} {stat}",0,112,14,selected?"32192a":Gold,false,88);
-            Label(i==2?"Once per turn":Aim(i),0,127,14,selected?"32192a":Pale,false,88);
+            Label(i==2?(game.Cursed?"Cursed":"Once per turn"):Aim(i),0,127,14,selected?"32192a":Pale,false,88);
         }
         Line(-45,6,45,6,edge);
         Diamond(0,divider,5,edge);
@@ -321,6 +321,20 @@ public partial class Battle
         _ => Mint
     };
 
+    void CheckBanner()
+    {
+        bool guard=!replying && effect==2;
+        string title=replying?(attackers.Length==0?"Enemies advance":"Defense"):Run.Card(effect);
+        int result=replying?game.Defense:game.Accuracy;
+        string text=Impact?(replying?game.Response:game.Result):title;
+        string color=replying?Red:guard?Blue:Gold;
+        float w=Math.Clamp(body.GetStringSize(text,fontSize:23).X+134,240,690);
+        Panel(720-w/2,90,w,55,Glass,color,18);
+        Label(text,753,117,23,Cream,false,w-111);
+        if(guard || replying && attackers.Length==0) Icon(guard?2:0,759-w/2,117,43);
+        else RollingDie(V(757-w/2,117),41,Mathf.Pow(Math.Max(0,1-progress/Contact),2)*8,0,Impact?result:0);
+    }
+
     void CombatHud(bool forecast)
     {
         bool roll=game.Phase==Phase.Roll;
@@ -330,14 +344,28 @@ public partial class Battle
         Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
         if(rolling<=0) FieldDie(DieHome.X,DieHome.Y,turn);
         else Dot(DieHome.X,DieHome.Y,42,Ink);
-        Label(rolling>0?"Rolling…":roll?"Roll":"End turn",1317,722,21,"32192a",true);
+        Label(rolling>0?"Rolling…":animating?(replying?"Enemies":Run.Card(effect)):roll?(game.Turn==1?"Initiative":"Roll"):"End turn",1317,722,21,"32192a",true,134);
         Label(KeyName(roll || rolling>0?13:5),1317,746,17,"32192a",false,129);
         if(rolling>0) return;
+        if(animating) { CheckBanner();return; }
+        if(game.CanReroll)
+        {
+            string price=game.Rerolls==0?"1 mana":$"{Run.BloodCost} HP";
+            bool hot=Hot(42,702,298,64,Roll);
+            Panel(42,702,298,64,hot?Dim:Glass,hot?Cream:Brass,20);
+            RollingDie(V(80,734),38,0,0,game.Die);
+            Label($"Reroll  •  {price}",209,722,21,game.Rerolls==0?Blue:Red,true);
+            Label($"{game.EquippedDie} die   /   {KeyName(13)}",209,747,18,Pale,false,216);
+        }
+        if(game.Cursed) Caption("Cursed: Guard locked",151,Red,1260,315);
+        if(game.Status!=Affliction.None) Caption(game.Condition,105,Red,forecast?956:1260,282);
         if(game.Effect!=TurnEffect.None) Caption(game.EffectText,658,EffectColor,1278,295);
         bool raised=hoveredCard>=0 || Array.Exists(lift,t=>t>0);
-        float cx=raised?270:720,cy=raised?725:643;
+        float cx=raised?270:720,cy=raised?657:643;
         if(noticeTime>0) Caption(notice,cy,Gold,cx,490);
+        else if(game.Response.Length>0 && (roll || game.Ambush || game.Result.Length==0)) Caption(game.Response,cy,Mint,cx,raised?490:660);
         else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,cy,Gold,cx,490);
+        else if(roll) Caption(game.Turn==1?"Roll 8+ to act first":$"Roll for your turn   •   {game.EquippedDie} die",cy,Gold,cx,490);
         else if(!roll && usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
         if(forecast) return;
         if(inspected>=0 || (inspectTime>0 && !roll))

@@ -21,26 +21,30 @@ def outlined():
     return rim
 K='1a1730'; W='fff1c3'; G='ffc052'; D='73374a'; A='d8474e'; F='7d82a9'; L='cedcfa'
 names=['knight','mage','goblin','skull','slime','bat','loot','king']
-actors=Image.new('RGBA',(48*4,48*len(names)*2))
+actors=Image.new('RGBA',(48*8,48*len(names)*2))
 for row,name in enumerate(names):
     head=Image.open(art/(name+'.png')).convert('RGBA')
     flying=name in ['slime','bat']
     if not flying: head=head.crop((0,0,40,31))
     head=head.resize((31,31 if flying else 24),0)
     for back in range(2):
-        for frame in range(4):
+        for frame in range(8):
             start(48)
-            step=[0,2,0,-2][frame]
+            # Columns 4–7 are wind-up, extension, brace and recoil. The combat
+            # renderer rotates a separate sword or staff about the glove.
+            step=[0,2,0,-2,-2,3,1,-1][frame]
             bounce=1 if step else 0
             armor,trim={
                 'knight':(F,A),'skull':('ccc2b4','853457'),'mage':('664198','be78ff'),
                 'king':('7e326b',G),'loot':('ab4d2c','fdc53d'),
                 'goblin':('795040','a9c845')}.get(name,(F,L))
             if flying:
-                sprite.alpha_composite(head.resize((40,40-bounce*3),0),(4,6+bounce))
+                h=[40,37,40,37,26,42,30,33][frame]
+                sprite.alpha_composite(head.resize((40,h),0),(4,46-h))
             else:
                 # Split boots, cloak, belt, gauntlets and the weapon arm.
-                for x,dy in [(16,step),(26,-step)]:
+                stance=[0,0,0,0,2,5,3,1][frame]
+                for x,dy in [(16-stance,step),(26+stance,-step)]:
                     box(x,34+dy,6,8,'433458')
                     box(x-1,39+dy,8,4,K);box(x,39+dy,6,2,'945543')
                     box(x,35+dy,6,3,armor)
@@ -48,14 +52,15 @@ for row,name in enumerate(names):
                 box(15,23+bounce,17,12,armor)
                 box(16,26+bounce,13,3,L if name=='knight' else trim)
                 box(15,32+bounce,17,3,'4b293b');box(22,32+bounce,4,3,G)
-                for x in [12,32]:
+                for x in [12,32] if frame<4 else [12]:
                     blob(x,27+bounce,4,4,'474063');blob(x,26+bounce,4,3,armor)
                     box(x-2,24+bounce,5,1,W);box(x-2,30+step,5,5,'95544a')
                 if name=='mage':
                     poly([(17,28),(30,28),(35,40),(12,40)],armor)
                     line([(13,39),(34,39)],trim,2);box(20,32,3,7,G)
-                    line([(36,39),(39,12)],'bd7542',3)
-                    blob(39,14,4,5,G);blob(39,13,3,4,'9e52f4');box(38,11,2,3,'9bfaff')
+                    if frame<4:
+                        line([(36,39),(39,12)],'bd7542',3)
+                        blob(39,14,4,5,G);blob(39,13,3,4,'9e52f4');box(38,11,2,3,'9bfaff')
                 else:
                     if name=='loot':
                         blob(12,31,9,9,'a66a32');blob(11,30,5,5,G);box(10,27,2,7,W)
@@ -63,13 +68,21 @@ for row,name in enumerate(names):
                         blob(12,31+step,6,7,'a55a36');blob(12,30+step,6,6,G)
                         blob(12,30+step,4,5,'375a9c' if name=='knight' else trim)
                         box(11,27+step,2,6,W)
-                    line([(33,36),(37,25)],'b25a3e',3)
-                    poly([(34,27),(40,11+step),(43,8+step),(43,15+step),(38,29)],'879ccd')
-                    line([(35,27),(42,10+step)],'f4faff',2)
-                    line([(31,26),(41,30)],G,3)
+                    if frame<4:
+                        line([(33,36),(37,25)],'b25a3e',3)
+                        poly([(34,27),(40,11+step),(43,8+step),(43,15+step),(38,29)],'879ccd')
+                        line([(35,27),(42,10+step)],'f4faff',2)
+                        line([(31,26),(41,30)],G,3)
+                if frame>=4:
+                    x,y=[(32,15),(41,27),(33,30),(30,36)][frame-4]
+                    line([(29,28),(x,y)],'46335a',8);line([(29,27),(x,y)],armor,5)
+                    blob(x,y,4,4,'95544a');box(x-2,y-2,5,2,W)
                 if not back:
-                    sprite.alpha_composite(head,(8,2+bounce))
+                    sprite.alpha_composite(head,(8+[0,0,0,0,-3,3,0,-4][frame],2+bounce+(3 if frame==6 else 0)))
                     line([(15,24+bounce),(22,27+bounce),(31,24+bounce)],trim,3)
+                    if frame==6 and name!='mage':
+                        blob(32,27,10,11,G);blob(32,27,8,9,'375a9c')
+                        poly([(32,20),(37,26),(32,34),(27,26)],W)
                 else:
                     poly([(15,21),(31,21),(33+step,37),(24,40),(12+step,37)],trim)
                     line([(21,27),(19+step,37)],D,2)

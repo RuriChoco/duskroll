@@ -13,6 +13,10 @@ public partial class Battle
         // The script drives _Input directly. Desktop events must not replace its pointer or bindings.
         SetProcessInput(false);
         async Task Frame() => await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+        async Task Resolve()
+        {
+            while(Busy) await Frame();
+        }
         async Task Click(float x,float y)
         {
             using var e = new InputEventMouseButton { Position=V(x,y), Pressed=true, ButtonIndex=MouseButton.Left };
@@ -126,7 +130,7 @@ public partial class Battle
             await Click(1209,732);
             await Pad(JoyButton.DpadUp);
             while(rolling>0) await Frame();
-            if(game.Phase!=Phase.Play || music.Stream!=watches || game.Die!=landed || game.Mana!=earned)
+            if(game.Phase!=Phase.Play || music.Stream!=watches || game.Die!=landed || game.Mana!=earned || earned!=4)
                 throw new Exception("Roll or animation input lock");
             Capture("arena");
             foreach(int i in new[]{0,1,2,3,2,1,0})
@@ -159,11 +163,17 @@ public partial class Battle
             if(game.Hero!=new Cell(4,3)) throw new Exception("Move");
             await Hover(683,736);
             await Click(683,736);
+            if(!animating || game.Mana!=4) throw new Exception("Spell windup");
+            await Press(Key.Key3);
+            while(animating && progress<.53f) await Frame();
             if(game.DamageRoll==0 && game.Accuracy==0) throw new Exception("Spell");
             Capture("spell");
+            await Resolve();
             int beforeGuard=game.Mana;
+            if(beforeGuard!=2 || game.CanReroll) throw new Exception("Spell cost or late reroll");
             await Hover(756,736);
             await Click(756,736);
+            await Resolve();
             if(game.Block==0 || game.Mana!=beforeGuard-1) throw new Exception("Guard card");
             await Click(756,736);
             if(game.Mana!=beforeGuard-1) throw new Exception("Guard already active");
@@ -173,8 +183,24 @@ public partial class Battle
                 {
                     if(game.Turn==2) await Pad(JoyButton.LeftShoulder);
                     else await Press(Key.Space);
-                    while(rolling>0) await Frame();
+                    await Resolve();
                     if(game.Phase!=Phase.Play) throw new Exception("HUD roll");
+                    if(game.Turn==2)
+                    {
+                        await Click(135,732);
+                        await Resolve();
+                        if(game.Mana!=3 || game.Rerolls!=1) throw new Exception("Mana reroll");
+                        int hp=game.Hp;
+                        await Press(Key.Space);
+                        await Resolve();
+                        if(game.Hp!=hp-Run.BloodCost || game.CanReroll) throw new Exception("Blood reroll");
+                        await Press(Key.Key4);
+                        await Press(Key.E);
+                        while(animating && progress<.46f) await Frame();
+                        Capture("lightning");
+                        await Resolve();
+                        continue;
+                    }
                 }
                 int close=Array.FindIndex(game.Foes,f=>f.Alive && f.Place.Distance(game.Hero)==1);
                 if(close>=0)
@@ -184,11 +210,28 @@ public partial class Battle
                 }
                 else if(game.CanPlay(1)) await Press(Key.Key2);
                 else await Press(Key.Enter);
+                while(animating && !replying && progress<.50f) await Frame();
+                if(animating && !replying && effect==0) Capture("strike");
+                while(animating && !replying) await Frame();
+                if(animating && replying)
+                {
+                    while(animating && progress<.54f) await Frame();
+                    Capture("defense");
+                }
+                await Resolve();
             }
             if(game.Phase!=Phase.Camp) throw new Exception("Camp");
             Capture("camp");
             await Press(Key.Enter);
             if(game.Round!=2 || game.Phase!=Phase.Travel) throw new Exception("Progression");
+            await Press(Key.I);
+            await Click(811,408);
+            if(game.EquippedDie==Relic.Vale) throw new Exception("Equip collectible die");
+            Capture("relic");
+            await Press(Key.Escape);
+            await Press(Key.H);
+            Capture("guide");
+            await Press(Key.Escape);
             await Pad(JoyButton.Start);
             if(sheet!=Sheet.Pause) throw new Exception("Controller pause");
             await Pad(JoyButton.B);
@@ -228,6 +271,11 @@ public partial class Battle
                         await Click(720,673);
                     }
                     if(game.Phase==Phase.Roll) game.Roll();
+                    if(game.Phase==Phase.Reply)
+                    {
+                        StartMotion(true);
+                        AdvanceMotion(1);
+                    }
                     if(game.Phase!=Phase.Play) throw new Exception($"Round {game.Round}: {game.Phase}");
                     var closest=game.Foes.Where(f=>f.Alive).MinBy(f=>f.Place.Distance(game.Hero)*1000+f.Hp)!;
                     int index=Array.IndexOf(game.Foes,closest);
@@ -245,6 +293,7 @@ public partial class Battle
                     else if(game.CanPlay(3) && game.InRange(3,index)) Cast(3,index);
                     else if(game.CanPlay(2)) Cast(2);
                     else End();
+                    while(animating) AdvanceMotion(1);
                     await Frame();
                 }
                 if(stage!=Stage.Epilogue || !unlocked) throw new Exception("Ending or unlock");
@@ -253,6 +302,19 @@ public partial class Battle
                 await Press(Key.Enter);
                 await Click(870,597);
                 if(stage!=Stage.Playing || !game.Mage) throw new Exception("Mage selection");
+                var lane=game.Map.Routes[1];
+                foreach(var cell in game.Map.Path(game.Hero,lane.Place+new Cell(0,1)))
+                    if(!game.Move(cell)) throw new Exception("Mage path");
+                ResetField();
+                await Press(Key.E);
+                await Click(720,673);
+                await Press(Key.Space);
+                await Resolve();
+                await Press(Key.Key2);
+                while(animating && progress<.55f) await Frame();
+                Capture("mage");
+                await Resolve();
+                if(game.Mana!=2) throw new Exception("Mage spell");
                 GD.Print("Ten bells and Mage unlock passed");
             }
             GD.Print("Expedition smoke test passed");

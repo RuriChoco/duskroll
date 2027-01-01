@@ -30,7 +30,6 @@ public partial class Battle
     string notice="";
     static readonly string[] Creatures=["knight","mage","goblin","skull","slime","bat","loot","king"];
     static readonly string[] StopColors=[Gold,"ff9c71",Mint,"ffe083",Red];
-    static readonly string[] SkillColors=[Cream,"ffad78",Blue,"e7a4ff"];
     bool Exploring => game.Phase is Phase.Travel or Phase.Visit;
     static Vector2 Point(Cell p) => V(p.X,p.Y);
     float CamX => Mathf.Clamp(walker.X,10,20);
@@ -44,7 +43,8 @@ public partial class Battle
         oldFoes.Clear();
         reachable.Clear();
         reachKey=default;
-        moving=noticeTime=inspectTime=flash=recoil=0;
+        moving=noticeTime=inspectTime=flash=0;
+        animating=false;
         backView=false;
         facing=1;
         skill=target=focus=0;
@@ -66,6 +66,7 @@ public partial class Battle
     void Select(int n)
     {
         if(!CanInteract || game.Phase!=Phase.Play) return;
+        if(n==2 && game.Cursed) { Notice("Cursed: Guard is locked this turn.");return; }
         if(!game.CanPlay(n)) { Notice(n==2 && game.Block>0?"Guard is already active.":"Not enough mana."); return; }
         if(n is 1 or 2) { Cast(n);return; }
         skill=n;
@@ -308,7 +309,7 @@ public partial class Battle
         }
         if(game.Sky!=Weather.Sunny) Box(0,0,1440,810,game.Sky==Weather.Frost?"a2eaff25":"10193643");
         Motes(game.Sky);
-        if(game.Phase==Phase.Play && skill==3)
+        if(!Busy && game.Phase==Phase.Play && skill==3)
         {
             var p=Grid(Point(game.Foes[target].Place));
             DrawDashedLine(Grid(walker),p,C(game.InRange(skill,target)?Gold:"d6e8eb88"),2,8);
@@ -318,24 +319,28 @@ public partial class Battle
             if(game.Hero.Y==y)
             {
                 var p=Grid(walker)+V(0,25);
-                Actor(game.Mage?"mage":"knight",p,moving>0,backView,facing);
-                if(recoil>0) Label($"-{damageTaken}",p.X,p.Y-100,26,Red);
+                if(animating) HeroMotion(p);
+                else Actor(game.Mage?"mage":"knight",p,moving>0,backView,facing);
             }
             for(int i=0;i<game.Foes.Length;i++)
             {
                 var f=game.Foes[i];
-                if(!f.Alive || f.Place.Y!=y) continue;
+                if(f.Place.Y!=y) continue;
                 var p=Grid(Point(f.Place));
+                bool hurt=animating && Impact && (replying ? game.CounterTarget==f :
+                    effect!=2 && game.LastAmount>0 && struck.Contains(f.Place));
+                if(!f.Alive && !hurt) continue;
                 int n=i;
                 bool hover=Hot(p.X-46,p.Y-36,92,72,()=>{if(game.Phase==Phase.Play) {target=n;Cast(skill,n);}});
                 if(hover) inspected=i;
-                bool mark=target==i && game.Phase==Phase.Play;
+                bool mark=!Busy && target==i && game.Phase==Phase.Play;
                 if(hover || mark) CornersAt(p,hover?Cream:Gold);
-                bool hurt=flash>0 && struck.Contains(f.Place);
                 var move=oldFoes.GetValueOrDefault(f.Place,p);
                 bool walking=move.DistanceTo(p)>1;
                 if(walking) oldFoes[f.Place]=move.Lerp(p,.2f);
-                Actor(f.Sprite,move+V(hurt?S(64*flash)*9:0,25),walking,false,f.Place.X>game.Hero.X?-1:1,f.Sprite=="king"?105:82);
+                if(hurt || animating && replying && attackers.Contains(f)) FoeMotion(f,move+V(0,25),hurt);
+                else Actor(f.Sprite,move+V(0,25),walking,false,f.Place.X>game.Hero.X?-1:1,f.Sprite=="king"?105:82);
+                if(!f.Alive) continue;
                 Box(p.X-37,p.Y+16,74,18,"19142b");
                 Box(p.X-36,p.Y+17,72f*f.Hp/f.MaxHp,16,"a12d4a");
                 Label($"{f.Hp} HP",p.X,p.Y+25,16);
@@ -347,15 +352,7 @@ public partial class Battle
                 if(!walking && mark && !hurt) Pointer(p.X,p.Y-59+S(clock*4)*3,Gold);
             }
         }
-        if(flash>0)
-        foreach(var c in struck)
-        {
-            var p=Grid(Point(c));
-            float t=1-flash/.55f;
-            DrawArc(p,12+36*t,0,Mathf.Tau,32,new Color(C(SkillColors[effect]),1-t),4,true);
-            if(effect is 0 or 3) DrawLine(Grid(Point(origin)).Lerp(p,t),p,new Color(C(SkillColors[effect]),1-t),5);
-            Label(popup,p.X,p.Y-45-36*t,30,Gold);
-        }
+        if(animating) CombatEffects();
     }
 
     void Icon(int n,float x,float y,float size)

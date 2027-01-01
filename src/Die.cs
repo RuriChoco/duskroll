@@ -9,6 +9,10 @@ public partial class Battle
 	const float RollDuration=1.7f, Landing=.84f, ReturnTime=.24f;
 	static readonly Vector2 DieHome=V(1209,732);
 	static readonly Vector2 DieCenter=V(720,393);
+	bool retry;
+	string DieColor => game.EquippedDie switch {
+		Relic.Blood=>"d73859", Relic.Frost=>"39bcff", Relic.Cursed=>"d761ee", _=>"a365ff"
+	};
 
 	void AdvanceRoll(float delta)
 	{
@@ -18,13 +22,14 @@ public partial class Battle
 		// Resolve exactly once, just before the last rotation reveals the top face.
 		if(before<Landing-.13f && now>=Landing-.13f)
 		{
-			game.Roll();
+			if(retry) game.Reroll(); else game.Roll();
 			NextTarget(0);
 			if(lesson>=0) lesson=2;
 		}
 		if(now<Landing && (int)(before*11)!=(int)(now*11)) Sound(102+(int)(now*11)*13);
 		if(before<Landing && now>=Landing) Sound(94);
 		if(before<Landing+.12f && now>=Landing+.12f) Sound(game.Die==20?1080:760);
+		if(rolling==0 && game.Phase==Phase.Reply) StartMotion(true);
 	}
 
 	// Turn a regular icosahedron face-on with its first triangle pointing up.
@@ -64,7 +69,7 @@ public partial class Battle
 	}
 
 	static Vector2 Project(Vector3 v) => V(v.X,v.Y);
-	void RollingDie(Vector2 pos,float radius,float spin,float pulse)
+	void RollingDie(Vector2 pos,float radius,float spin,float pulse,int result)
 	{
 		var rotation=new Quaternion(new Vector3(.74f,.46f,-.6f).Normalized(),spin) *
 			new Quaternion(Vector3.Back,spin*.54f);
@@ -78,8 +83,8 @@ public partial class Battle
 			Vector2 p=pos+Project(a)*radius,q=pos+Project(b)*radius,r=pos+Project(c)*radius;
 			Vector2 mid=(p+q+r)/3;
 			float lit=Math.Clamp(normal.Dot(light)*.55f+.46f,0,1);
-			var shade=C("241246").Lerp(C("a365ff"),lit);
-			if(i==0 && spin<.1f) shade=game.Die==20?C("933623"):C("5926ad");
+			var shade=C("241246").Lerp(C(DieColor),lit);
+			if(i==0 && spin<.1f) shade=result==20?C("933623"):C(DieColor).Darkened(.44f);
 			shade=shade.Lerp(C("ffe696"),pulse*.4f);
 			DrawColoredPolygon([p,q,r],shade);
 			DrawColoredPolygon([p,q,mid],shade.Lightened(.12f));
@@ -87,13 +92,14 @@ public partial class Battle
 			DrawPolyline([p,q,r,p],C("f5d7ff"),Math.Max(1,radius*.012f),true);
 			if(normal.Z<.32f) continue;
 			// Keep every number unique when the gameplay roll is assigned to the front.
-			int value=game.Die==0?20:game.Die;
+			int value=result==0?20:result;
 			int number=i==0?value:i==value?20:i;
-			bool main=i==0 && spin<.24f && game.Die>0;
+			bool main=i==0 && spin<.24f && result>0;
+			if(radius<70 && !main) continue;
 			float scale=radius/150;
 			float turn=main?0:(p-mid).Angle()+Mathf.Pi/2;
 			DrawSetTransform(mid,turn,V(scale,scale*Math.Max(.58f,normal.Z)));
-			Label($"{number}",0,main?4:0,main?70:32,main?"fff7d5":"edd5ffb0",true);
+			Label($"{number}",0,main?4:0,main?(radius<70?86:70):32,main?"fff7d5":"edd5ffb0",true);
 			if(main)
 			{
 				Diamond(0,-47,5,Gold);
@@ -118,7 +124,7 @@ public partial class Battle
 		float radius=Mathf.Lerp(36,154,travel)*(1+S(impact*32)*pulse*.13f);
 		DrawRect(new(0,0,1440,810),new Color(C("09071d"),fade*.78f));
 		for(int j=0;j<14;j++)
-			DrawCircle(pos,radius*(2.05f-j*.08f),new Color(C("9e59ff"),fade*.034f));
+			DrawCircle(pos,radius*(2.05f-j*.08f),new Color(C(DieColor),fade*.034f));
 		// Two counter-rotating rings, with a brief shock wave when the die lands.
 		for(int j=0;j<2;j++)
 		{
@@ -145,13 +151,18 @@ public partial class Battle
 				DrawLine(p,p+d*(3+life*19),new Color(C(i%2==0?Gold:Cream),life),3,true);
 			}
 		}
-		RollingDie(pos,radius,spin,pulse);
+		RollingDie(pos,radius,spin,pulse,time<Landing-.13f?0:game.Die);
+		if(travel>.92f) Label(retry?"Push your luck":game.Turn==1?"Initiative":"Turn roll",720,89,28,Gold,true);
 		if(impact>0 && rolling>ReturnTime)
 		{
 			float y=662+12*pulse;
-			Panel(594,y-31,252,62,"17112cf2",Gold,26);
-			Label($"+{game.Mana} Mana",720,y,32,Blue,true);
-			if(game.Effect!=TurnEffect.None) Label(game.EffectText+" this turn",720,119,29,EffectColor,true);
+			bool initiative=!retry && game.Turn==1;
+			string outcome=initiative ? (game.Ambush?"Enemies act first":"You act first") : game.EffectText;
+			Panel(471,y-32,498,64,"17112cf2",Gold,26);
+			Label(outcome,720,y,31,initiative?(game.Ambush?Red:Cream):EffectColor,initiative,452);
+			if(initiative) Label(game.EffectText,720,135,27,EffectColor);
+			if(retry) Label(game.Rerolls==1?"−1 mana":$"−{Run.BloodCost} HP",720,135,26,game.Rerolls==1?Blue:Red);
+			if(game.Cursed) Label("Cursed: Guard locked",720,y+53,23,Red);
 		}
 	}
 
@@ -181,7 +192,7 @@ public partial class Battle
 			if(i%2==1)
 				DrawColoredPolygon([outer[i],inner[j],inner[(j+2)%3]],C(sides[(i-1)/2]));
 		}
-		DrawColoredPolygon(inner,C("6537bc"));
+		DrawColoredPolygon(inner,C(DieColor).Darkened(.38f));
 		DrawColoredPolygon([inner[0],V(0,12),inner[1]],C("7140ca"));
 		for(int i=0;i<3;i++)
 		{

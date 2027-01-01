@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.3.3/Duskroll-v0.3.3-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.4.0/Duskroll-v0.4.0-win-x64.zip)** · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Design notes and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -26,16 +26,20 @@ Trade gold for gear or healing at a trader, spend runes at a forge, or choose th
 
 ![Three enemies and the Knight on a turn-based field](docs/arena.png)
 
-The turn roll sets mana and can affect you or your enemies until the turn ends. Both turn and attack d20s favor lower rolls. You have a 15% chance of rolling at least 16 and a 1% chance of a natural 20.
+You start every turn with **4 mana**. Click the d20, press Space or use LB. Your first roll in a battle also decides initiative: roll 8+ to go first. On 1–7 the enemies attack or advance before your first action.
 
-| Turn roll | Mana | Effect for this turn |
-| --- | --- | --- |
-| 1–2 | 3 | Weakened: −2 attack damage, minimum 1 on a hit |
-| 3–5 | 3 | Slowed: two steps instead of three |
-| 6–7 | 3 | No modifier |
-| 8–15 | 4 | No modifier |
-| 16–19 | 5 | Shaken foes: each enemy deals 1 less damage |
-| 20 | 5 | +2 attack damage |
+| Turn roll | Effect for this turn |
+| --- | --- |
+| 1–2 | Weakened: −2 attack damage, minimum 1 on a hit |
+| 3–5 | Slowed: −1 step |
+| 6–9 | Rush: +1 step and −2 Guard |
+| 10–15 | Focus: +2 Bolt damage until you move |
+| 16–19 | Shaken foes: each enemy deals 1 less damage |
+| 20 | +2 attack damage |
+
+**Push your luck:** Before moving or playing a card, click Reroll or press Space / LB again. The first reroll costs 1 mana. The second costs 4 HP and requires at least 5 HP. Each replaces the turn effect. Initiative has already been decided. A natural 1 on any turn roll curses you, locking Guard until next turn even if you reroll.
+
+![The d20 reveals initiative and a turn effect](docs/dice.png)
 
 Move before or between actions. Each attack makes another d20 roll: **1–3 misses, 4–19 hits, 20 doubles the damage die**. The attack check does not change your turn effect. Range includes diagonals. Red numbers show which foes will hit you if you end your turn here. Other foes advance instead.
 
@@ -46,13 +50,13 @@ Move before or between actions. Each attack makes another d20 roll: **1–3 miss
 | Guard | 1 | d4 + 6 block, once per turn; always succeeds |
 | Bolt | 2 | d12 + 4 against a target within seven tiles |
 
-Click the purple d20, press Space or use LB. The die tumbles into the center of the field, shows your roll and mana, then returns to the corner. Click a mint dot to move.
-
-![The d20 lands and shows the mana gained](docs/dice.png)
+![The Knight lunges into a sword strike as the hit and damage dice resolve](docs/strike.png)
 
 The four overlapping cards at the bottom are reusable actions. [Hover to lift a card](docs/hand.png) and inspect its dice and range. Each shows its shortcut on the left and mana cost on the right. The gold nameplate marks your selected attack. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. Spending your last mana ends the turn.
 
-The orange part of your health bar shows how much HP you would lose by ending the turn here. Hover over an enemy or cycle targets to see its attack and range. Hover over a skill to see its dice and reach. For a full breakdown, click your portrait or open **Equipment** (`I` or gamepad `Y`). The pause menu includes **How to play**.
+Click a mint dot to move. Hover over an enemy or cycle targets to see its attack and range. Orange HP shows the most you could lose here. Your hero rolls one automatic defense against all attackers: 10–15 parries 2 damage, 16–19 dodges, and 20 dodges and counters for 5. If the attack hurts you, a saving throw of 9+ resists poison, daze or a hex. All d20s have a 15% chance of 16 or higher and a 1% chance of 20.
+
+After battle, a luck roll can reveal gold, a rune or a new die. Equip dice from your portrait or **Equipment** (`I` or gamepad `Y`) before a turn roll. **Blood** adds 2 damage at half health or below. **Frost** adds 2 armor. **Cursed** adds 3 damage but locks Guard on 1–5. Dice stay with you for this run.
 
 ## Default controls
 
@@ -62,7 +66,7 @@ The orange part of your health bar shows how much HP you would lose by ending th
 | Move | WASD | Left stick |
 | Routes | M | Click right stick |
 | Visit / attack selected target | E | A |
-| Roll / end turn | Space / Enter | LB / RB |
+| Roll or reroll / end turn | Space / Enter | LB / RB |
 | Strike / Firestorm / Guard / Bolt | 1 / 2 / 3 / 4 | D-pad left / up / down / right |
 | Cycle target | Tab | X |
 | Gear / dismiss guide | I / T | Y / Back |
@@ -95,7 +99,7 @@ dotnet run --project tests/Rules.csproj
 wine build/Duskroll/Duskroll.exe -- --smoke-test
 ```
 
-The first command checks profile parsing, 3,000 routes, combat rules and 1,000 seeded runs. The second opens a game window and checks controls, menus, movement, route selection, crafting and combat through the next crossing. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending and starts a run with the unlocked Mage.
+The first command checks profile parsing, 3,000 routes, combat rules and 1,000 seeded runs. The second opens a game window and checks controls, menus, movement, route selection, crafting, reroll costs, combat and equipping a die. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending and casts a spell as the unlocked Mage.
 
 `src/Run.cs` holds combat and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles, `Hud.cs` draws the floating controls, and `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
 

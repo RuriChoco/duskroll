@@ -44,7 +44,7 @@ public partial class Battle
     }
     bool Hot(float x,float y,float w,float h,Action action,bool enabled=true)
     {
-        if (!enabled || rolling > 0) return false;
+        if (!enabled || Busy) return false;
         Rect2 r=new(x,y,w,h);
         buttons.Add((r,action));
         return !usingPad && r.HasPoint(GetLocalMousePosition());

@@ -48,6 +48,6 @@ with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=7) as archive:
         archive.write(notices / name, f"Duskroll/notices/dotnet-{name}")
     for name in ["README.md", "SECURITY.md"]:
         archive.write(root / name, f"Duskroll/{name}")
-    for name in ["design.md", "crossroads.png", "routes.png", "arena.png", "dice.png", "hand.png"]:
+    for name in ["design.md", "crossroads.png", "routes.png", "arena.png", "dice.png", "hand.png", "strike.png"]:
         archive.write(root / "docs" / name, f"Duskroll/docs/{name}")
 print(output)

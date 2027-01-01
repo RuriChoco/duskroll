@@ -4,10 +4,12 @@ using System.Linq;
 
 namespace Duskroll;
 
-public enum Phase { Travel, Visit, Roll, Play, Camp, Won, Lost }
+public enum Phase { Travel, Visit, Roll, Play, Reply, Camp, Won, Lost }
 public enum Weather { Sunny, Rain, Frost, Storm }
 public enum Rank { Normal, Lesser, Warden, Elite, Ancient }
-public enum TurnEffect { None, Weakened, Slowed, ShakenFoes, Empowered }
+public enum TurnEffect { None, Weakened, Slowed, Rush, Focus, ShakenFoes, Empowered }
+public enum Relic { Vale, Blood, Frost, Cursed }
+public enum Affliction { None, Poisoned, Dazed, Hexed }
 public record Gear(string Set, int Slot, int Level)
 {
     public string Name => $"{Set} {(Slot == 0 ? "Blade" : "Mail")}  Lv. {Level}";
@@ -42,9 +44,44 @@ public class Run
     public int Gold { get; private set; } = 35;
     public int Mana { get; private set; }
     public int Die { get; private set; }
-    public TurnEffect Effect => Phase!=Phase.Play ? TurnEffect.None : Die switch {
+    public const int TurnMana=4, BloodCost=4;
+    public int Rerolls { get; private set; }
+    bool committed,moved;
+    public bool CanReroll => Phase==Phase.Play && !committed && (Rerolls==0 || Rerolls==1 && Hp>BloodCost);
+    public bool Cursed { get; private set; }
+    public bool Ambush { get; private set; }
+    public int Defense { get; private set; }
+    public int Save { get; private set; }
+    public int Luck { get; private set; }
+    public int Taken { get; private set; }
+    public Foe? CounterTarget { get; private set; }
+    public string Response { get; private set; }="";
+    public Affliction Status { get; private set; }
+    public string Condition => Status switch {
+        Affliction.Poisoned=>"Poison: −2 HP at turn end",
+        Affliction.Dazed=>"Dazed: −1 step",
+        Affliction.Hexed=>"Hex: −1 damage",
+        _=>""
+    };
+    public string Find { get; private set; }="";
+    public Relic EquippedDie { get; private set; }
+    readonly List<Relic> dice=[Relic.Vale];
+    public IReadOnlyList<Relic> Dice => dice;
+    public static string Perk(Relic die) => die switch {
+        Relic.Blood=>"+2 damage at half HP or less",
+        Relic.Frost=>"+2 armor",
+        Relic.Cursed=>"+3 damage, cursed on 1–5",
+        _=>"Standard d20"
+    };
+    public void EquipDie(Relic die)
+    {
+        if(Phase is Phase.Travel or Phase.Roll && dice.Contains(die)) EquippedDie=die;
+    }
+    public TurnEffect Effect => Phase is not (Phase.Play or Phase.Reply) ? TurnEffect.None : Die switch {
         1 or 2 => TurnEffect.Weakened,
         >=3 and <=5 => TurnEffect.Slowed,
+        >=6 and <=9 => TurnEffect.Rush,
+        >=10 and <=15 when !moved => TurnEffect.Focus,
         >=16 and <=19 => TurnEffect.ShakenFoes,
         20 => TurnEffect.Empowered,
         _ => TurnEffect.None
@@ -52,6 +89,8 @@ public class Run
     public string EffectText => Effect switch {
         TurnEffect.Weakened => "Weakened: −2 damage",
         TurnEffect.Slowed => "Slowed: −1 step",
+        TurnEffect.Rush => "Rush: +1 step, −2 Guard",
+        TurnEffect.Focus => "Bolt +2 until you move",
         TurnEffect.ShakenFoes => "Shaken foes: −1 attack each",
         TurnEffect.Empowered => "Natural 20: +2 damage",
         _ => ""
@@ -80,9 +119,11 @@ public class Run
     public Gear?[] Offers { get; } = new Gear?[2];
     public int[] Prices { get; } = new int[2];
     public bool Matching => Equipped[0] != null && Equipped[0]?.Set == Equipped[1]?.Set;
-    public int Armor => (Equipped[1]?.Level ?? 0) + (Matching && Equipped[0]?.Set == "Oak" ? 3 : 0);
+    public int Armor => (Equipped[1]?.Level ?? 0) + (Matching && Equipped[0]?.Set == "Oak" ? 3 : 0)
+        + (EquippedDie==Relic.Frost?2:0);
     public int EnemyPower(Foe f) => Math.Max(0,f.Power-(Effect==TurnEffect.ShakenFoes?1:0));
-    public int Incoming => Math.Max(0, Foes.Where(Threat).Sum(EnemyPower) - Block - Armor);
+    int Poison => Status==Affliction.Poisoned ? 2 : 0;
+    public int Incoming => Math.Max(0, Foes.Where(Threat).Sum(EnemyPower) - Block - Armor)+Poison;
     public bool Threat(Foe f) => f.Alive && Hero.Distance(f.Place)<=f.Reach;
     public string Message { get; private set; } = "";
     public string Reward { get; private set; } = "";
@@ -98,12 +139,14 @@ public class Run
     public int Value(int card)
     {
         int bonus = (Effect switch {TurnEffect.Weakened=>-2, TurnEffect.Empowered=>2, _=>0})
+            + (EquippedDie switch { Relic.Blood when Hp*2<=MaxHp=>2, Relic.Cursed=>3, _=>0 })
+            - (Status==Affliction.Hexed?1:0)
             + (Matching && Equipped[0]?.Set == "Ash" ? 1 : 0);
         return Upgrades[card] + (card switch {
             0 => 4 + bonus + (Equipped[0]?.Level ?? 0) + (Sky == Weather.Storm ? 2 : 0),
             1 => 3 + bonus + (Mage ? 2 : 0) + (Sky == Weather.Sunny ? 2 : Sky == Weather.Rain ? -2 : 0),
-            2 => 6 + (Sky == Weather.Frost ? 4 : Sky == Weather.Storm ? -2 : 0),
-            _ => 4 + bonus + (Mage ? 2 : 0) + (Sky==Weather.Rain ? 3 : 0)
+            2 => 6 + (Sky == Weather.Frost ? 4 : Sky == Weather.Storm ? -2 : 0) - (Effect==TurnEffect.Rush?2:0),
+            _ => 4 + bonus + (Mage ? 2 : 0) + (Sky==Weather.Rain ? 3 : 0) + (Effect==TurnEffect.Focus?2:0)
         });
     }
     public Run(bool mage = false, Random? random = null)
@@ -148,7 +191,7 @@ public class Run
     {
         if(Math.Abs((long)destination.X-Hero.X)+Math.Abs((long)destination.Y-Hero.Y)!=1) return false;
         if(Phase==Phase.Travel && Map.Walkable(destination)) Hero=destination;
-        else if(Phase==Phase.Play && Steps>0 && Open(destination)) { Hero=destination; Steps--; }
+        else if(Phase==Phase.Play && Steps>0 && Open(destination)) { Hero=destination; Steps--; committed=moved=true; }
         else return false;
         return true;
     }
@@ -180,7 +223,10 @@ public class Run
     {
         if(Phase!=Phase.Visit) return;
         Turn = 1;
-        Block = Mana = Die = Steps = 0;
+        Block = Mana = Die = Steps = Rerolls = Defense = Save = 0;
+        Ambush=Cursed=false;
+        Status=Affliction.None;
+        Response=Result="";
         Phase = Phase.Roll;
         Hero=new(3,3);
         Rocks.Clear();
@@ -215,9 +261,9 @@ public class Run
         if(Choice!.Stop==Stop.Ruins)
             Foes[0]=new("Gatekeeper","king",22+4*n,7+n/2);
         Foes[0].Place=new(5,1); Foes[1].Place=new(7,3); Foes[2].Place=new(5,4);
-        Message="Roll the d20 to begin your turn.";
+        Message="Roll initiative. On 8+ you act first.";
     }
-    // Percentile bands shared by turn and accuracy checks. Damage dice stay uniform.
+    // Shared by every d20 check. Damage dice stay uniform.
     public static int D20(int ticket) => ticket switch {
         <0 or >=100 => throw new ArgumentOutOfRangeException(nameof(ticket)),
         <21 => 1+ticket/7,
@@ -230,19 +276,37 @@ public class Run
     public void Roll()
     {
         if (Phase != Phase.Roll) return;
+        committed=moved=Cursed=false;
+        Rerolls=0;
+        Mana=TurnMana;
+        Phase=Phase.Play;
+        RollEffect();
+        Ambush=Turn==1 && Die<8;
+        if(Ambush) Phase=Phase.Reply;
+    }
+    public void Reroll()
+    {
+        if(!CanReroll) return;
+        if(Rerolls==0) Mana--;
+        else Hp-=BloodCost;
+        Rerolls++;
+        RollEffect();
+    }
+    void RollEffect()
+    {
         Die = D20(rng.Next(100));
-        Mana = Die < 8 ? 3 : Die < 16 ? 4 : 5;
-        Phase = Phase.Play;
-        Steps=Effect==TurnEffect.Slowed?2:3;
-        Message = $"Rolled {Die} for {Mana} mana. {EffectText}".TrimEnd();
-        Result="";
+        Cursed |= Die<=(EquippedDie==Relic.Cursed?5:1);
+        Steps=3+(Effect switch {TurnEffect.Slowed=>-1, TurnEffect.Rush=>1, _=>0})-(Status==Affliction.Dazed?1:0);
+        Message = $"Rolled {Die}. {EffectText}".TrimEnd();
+        Result=Response="";
     }
     public bool CanPlay(int card) => Phase == Phase.Play && card is >= 0 and < 4 &&
-        Mana >= Cost(card) && (card != 2 || Block == 0);
+        Mana >= Cost(card) && (card != 2 || Block == 0 && !Cursed);
     public void Play(int card, int target = -1)
     {
         if(!CanPlay(card) || (card is 0 or 3 && !InRange(card,target)) ||
             (card==1 && !Foes.Any(f=>f.Alive && f.Place.Distance(Hero)<=Reach(1)))) return;
+        committed=true;
         Mana -= Cost(card);
         Accuracy=card==2 ? 0 : D20(rng.Next(100));
         bool miss=Accuracy is >0 and <4;
@@ -266,20 +330,58 @@ public class Run
     public void EndTurn()
     {
         if (Phase != Phase.Play) return;
-        int hit = Incoming;
-        Hp = Math.Max(0, Hp - hit);
+        Phase=Phase.Reply;
+    }
+    // A single defense against the volley keeps multi-enemy turns readable.
+    public void Respond()
+    {
+        if(Phase!=Phase.Reply) return;
+        var attackers=Foes.Where(Threat).ToArray();
+        Defense=attackers.Length==0?0:D20(rng.Next(100));
+        Save=0;
+        CounterTarget=null;
+        int poison=Poison;
+        int hit=Defense>=16 ? 0 : Math.Max(0,Incoming-poison-(Defense>=10?2:0));
+        Taken=hit+poison;
+        Hp=Math.Max(0,Hp-Taken);
+        string reaction=Defense==20?"Counter −5":Defense>=16?"Dodge":hit==0?"Blocked":Defense>=10?"Parry":"Hit";
+        Response=Defense==0?"Enemies advance":$"Defense {Defense}  •  {reaction}";
+        if(poison>0) Response+="  •  Poison";
+        if(Taken>0) Response+=$"  •  −{Taken} HP";
+        Status=Affliction.None;
+        if(Hp==0) { Phase=Phase.Lost;return; }
+        if(Defense==20)
+        {
+            CounterTarget=attackers[0];
+            CounterTarget.Hurt(5);
+            if(Foes.All(f=>!f.Alive)) { Clear();return; }
+        }
+        if(hit>0)
+        {
+            Save=D20(rng.Next(100));
+            if(Save<9) Status=attackers.MaxBy(EnemyPower)!.Sprite switch {
+                "skull"=>Affliction.Hexed, "king" or "bat"=>Affliction.Dazed, _=>Affliction.Poisoned
+            };
+            Response+=$"  •  Save {Save}: "+(Status==Affliction.None?"Resisted":Status.ToString());
+        }
         // Only foes already in reach attack. Others approach instead, respecting occupied tiles.
         foreach(var foe in Foes.Where(f=>f.Alive && !Threat(f)))
         {
             var path=Crossroads.Search(foe.Place,Hero,Open,Columns*Rows);
             if(path.Count>1) foe.Place=path[Math.Min(path.Count-2,1)];
         }
-        Block = Die = Mana = 0;
-        Steps=0;
-        if (Hp == 0) { Phase = Phase.Lost; return; }
+        if(Ambush)
+        {
+            Ambush=false;
+            if(Status==Affliction.Dazed) Steps--;
+            Phase=Phase.Play;
+            return;
+        }
+        Block = Die = Mana = Steps = 0;
+        Cursed=false;
         Turn++;
         Phase = Phase.Roll;
-        Message = hit == 0 ? "You blocked the attack. Roll again!" : $"You took {hit} damage. Roll again!";
+        Message=Response;
     }
     void Clear()
     {
@@ -287,6 +389,18 @@ public class Run
         int gold = (rng.Next(13, 21) + Round)*(Choice?.Stop==Stop.Ruins ? 2 : 1);
         Gold += gold + loot;
         Runes++;
+        Luck=D20(rng.Next(100));
+        Find=$"Luck {Luck}";
+        if(dice.Count<4 && (Luck>=16 || Round is 1 or 4 or 7))
+        {
+            var remaining=Enum.GetValues<Relic>().Except(dice).ToArray();
+            var found=remaining[rng.Next(remaining.Length)];
+            dice.Add(found);
+            Find+=$"  •  Found the {found} die! Equip it from your portrait.";
+        }
+        else if(Luck>=16) { Runes++;Find+="  •  Found an extra rune"; }
+        else if(Luck>=10) { Gold+=10; Find+="  •  Found 10 extra gold"; }
+        else Find+="  •  No hidden loot";
         Reward = $"+{gold} gold    •    +1 rune" + (loot > 0 ? $"    •    Goblin stash: +{loot} gold" : "");
         Message = "";
         Phase = Round == LastRound ? Phase.Won : Phase.Camp;
