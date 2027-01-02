@@ -43,7 +43,7 @@ Choose one main action, and up to one bonus action in either order. End your tur
 | Choice | Cost | Effect |
 | --- | --- | --- |
 | Strike | Action | Melee, 5 ft. STR + proficiency to hit. Longsword 1d8 or staff 1d6, plus STR modifier. |
-| Bolt | Action | Ranged cantrip, 35 ft. INT + proficiency to hit. 1d10, or 2d10 at level 5. |
+| Bolt | Action | Ranged cantrip, 35 ft. INT + proficiency to hit. 1d10, or 2d10 at level 5. Marks one target. |
 | Firestorm | Action + slot | All foes within 20 ft. Roll 3d6 once as Knight or 4d6 as Mage. Each foe rolls a DEX save against 8 + INT modifier + proficiency. Success halves damage, rounded down. |
 | Dodge | Action | Incoming attacks have disadvantage until your next turn. |
 | Dash | Action | Add your speed to your remaining movement. |
@@ -55,6 +55,25 @@ Choose one main action, and up to one bonus action in either order. End your tur
 | Tonic | Bonus | Consume a tonic to restore 12 HP and remove your condition. |
 
 Starting at bell 2, move onto a glowing sigil for a one-time benefit. A mint spring restores up to 8 HP. A violet spark restores one spent slot or grants 6 temporary HP if slots are full. These pickups use movement only.
+
+### Arc marks
+
+A Bolt hit that leaves an unmarked target alive moves your mark to it. A mint diamond identifies the target. Your next successful attack against it, including an opportunity attack, consumes the mark for an extra 1d6 damage (2d6 on a critical hit). A second Bolt that consumes a mark does not apply a fresh one. Firestorm consumes a mark in its area and adds 1d6 to that foe **after** resolving its save. Misses and turns spent defending leave the mark in place. It expires at the end of the encounter.
+
+### Guardian attacks
+
+On odd-numbered hero turns a living guardian marks tiles relative to the hero's starting position. The pattern stays fixed as you move. On its next initiative the guardian spends its turn executing the attack, even if you got away. A dead guardian cannot finish a cast. During even turns and before the hero's first turn the guardian uses its normal behavior.
+
+| Bell | Attack | Tiles to leave |
+| --- | --- | --- |
+| 3 | Briar Snare | The 3×3 square around you |
+| 6 | Glass Wings | Both diagonals through you |
+| 9 | Icefall | Your column and the two beside it |
+| 10 | Royal Decree | Your row and column |
+| 12 | Starfall | Every other tile, in a checkerboard |
+| 15 | Last Toll | Your row, column and both diagonals |
+
+Outside the pattern you take no damage. Inside, save DEX against `10 + proficiency + floor(bell / 6)`. Dodge gives advantage on this save. Damage is 2d6 before bell 10, then 3d6. A successful save halves the total, rounded down, before temporary HP absorb damage. These attacks do not inflict conditions. You have as much time as you need to decide where to move.
 
 ### Reading a roll
 

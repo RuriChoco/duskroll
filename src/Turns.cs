@@ -128,6 +128,8 @@ public partial class Run
     {
         pending.Clear();
         log.Clear();
+        Marked=null;
+        Detonation=Warning=null;
         Turn=1;
         Block=Die=Steps=EnemyRoll=Save=Failures=Successes=Initiative=0;
         if(Ward) Block=8;
@@ -176,6 +178,7 @@ public partial class Run
         ActionReady=BonusReady=Reaction=true;
         ExtraStrike=Disengaged=Dodging=Feinting=false;
         Steps=Speed;
+        Telegraph();
         Result=Opportunity="";
     }
     void NextActor()
@@ -247,15 +250,20 @@ public partial class Run
         string line=$"{check} + {bonus} = {face+bonus} vs AC {foe.AC}";
         if(!Hits(face,bonus,foe.AC)) return (face,0,0,line+" • Miss");
         var (roll,dice)=Damage(Count(card),Sides(card),face==20);
-        int add=Value(card),amount=Math.Max(0,roll+add);
+        int extra=Detonate(foe,face==20);
+        int add=Value(card),amount=Math.Max(0,roll+add+extra);
         foe.Hurt(amount);
-        return (face,roll,amount,$"{line} • {(face==20?"Crit! ":"")}{dice} {add:+0;−0;+0} = {amount}");
+        if(foe==Guardian && !foe.Alive) Warning=null;
+        if(card==3 && extra==0 && foe.Alive) Marked=foe;
+        string arc=extra>0?$" + {extra} arc":card==3 && foe.Alive?" • Marked":"";
+        return (face,roll,amount,$"{line} • {(face==20?"Crit! ":"")}{dice} {add:+0;−0;+0}{arc} = {amount}");
     }
     public void Play(int card,int target=-1)
     {
         if(!CanPlay(card) || card is 0 or 3 && !InRange(card,target) ||
             card==1 && !Foes.Any(f=>f.Alive && f.Place.Distance(Hero)<=Reach(1))) return;
         Accuracy=DamageRoll=LastAmount=0;
+        Detonation=null;
         amounts.Clear();
         if(card==2)
         {
@@ -279,8 +287,10 @@ public partial class Run
             {
                 int face=D20(),save=face+f.Dex;
                 int amount=save>=SpellDC?LastAmount/2:LastAmount;
+                amount+=Detonate(f);
                 amounts[f.Place]=amount;
                 f.Hurt(amount);
+                if(f==Guardian && !f.Alive) Warning=null;
                 Record($"{f.Name} • DEX {face} {f.Dex:+0;−0;+0} = {save} vs DC {SpellDC} • {amount} damage");
             }
         }
@@ -318,7 +328,7 @@ public partial class Run
         int raw=roll+f.Bonus,absorbed=Math.Min(Block,raw);
         Block-=absorbed;
         Taken=raw-absorbed;
-        Hp=Math.Max(0,Hp-Taken);
+        TakeDamage(Taken);
         Response=$"{line} • {(face==20?"Crit! ":"")}−{Taken} HP";
         if(f.Sprite=="thorn" && Taken>0)
         {
@@ -327,16 +337,7 @@ public partial class Run
             if(f.Hp>old) Response+=$" • Drained {f.Hp-old}";
         }
         Record($"{Response} ({dice} + {f.Bonus}, {absorbed} absorbed)");
-        if(Hp==0)
-        {
-            Phase=Phase.Roll;
-            pending.Clear();
-            Steps=0;
-            Reaction=ActionReady=BonusReady=ExtraStrike=Dodging=Disengaged=Feinting=false;
-            Status=Affliction.None;
-            return;
-        }
-        if(Taken==0) return;
+        if(Hp==0 || Taken==0) return;
         var (status,ability)=f.Sprite switch {
             "skull" or "seer" or "keeper"=>(Affliction.Hexed,Ability.Wis),
             "king" or "bat" or "guard" or "moth"=>(Affliction.Dazed,Ability.Con),
@@ -360,8 +361,15 @@ public partial class Run
         var f=pending.Peek();
         f.Reaction=true;
         CounterTarget=null;
+        Detonation=null;
         CounterDamage=Taken=EnemyRoll=Save=0;
-        if(Threat(f))
+        if(Casting)
+        {
+            pending.Dequeue();
+            ResolveTechnique();
+            if(Hp==0) return;
+        }
+        else if(Threat(f))
         {
             pending.Dequeue();
             EnemyAttack(f,false);

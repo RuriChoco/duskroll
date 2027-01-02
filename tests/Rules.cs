@@ -284,7 +284,102 @@ foreach(var option in new[]{0,1,2})
     r.Equipped[1]=new("Star",1,1);
     Check(r.SpellDC==13,"Star pair");
 }
-int crits=0,misses=0,goblins=0,deaths=0,brews=0,sigils=0;
+{
+    var (r,d)=Battle();
+    var goblin=r.Foes[0];
+    Check(r.HitChance(0,goblin)==5500,"55% vs AC 15");
+    r.Use(Tactic.Feint);
+    Check(r.HitChance(0,goblin)==7975,"Feint changes hit chance");
+    goblin.Place=new(4,3);
+    Check(r.HitChance(3,goblin)==4500,"Bolt disadvantage cancels Feint");
+    d.Set(11,1);
+    r.Play(3,0);
+    Check(r.Marked==null && r.Accuracy==11 && r.HitChance(3,goblin)==2025,"Miss cannot prime a foe");
+}
+foreach(int card in new[]{0,1,3})
+{
+    var (r,d)=Battle();
+    var foe=r.Foes[1]=new Foe("Seer","seer",90,5){Place=new(7,3),Initiative=14};
+    r.Foes[0].Hurt(100);r.Foes[2].Hurt(100);
+    d.Set(16,4);
+    r.Play(3,1);
+    Check(r.Marked==foe && r.Detonation==null,"Bolt primes a survivor");
+    r.EndTurn();d.Set(1,1);r.Respond();
+    d.Set(1);
+    r.Play(3,1);
+    Check(r.Accuracy==1 && r.Marked==foe,"Miss preserves mark");
+    r.EndTurn();d.Set(1,1);r.Respond();
+    if(card==0) foe.Place=new(4,3);
+    int hp=foe.Hp;
+    if(card==1) d.Set(4,4,4,20,5);
+    else d.Set(20,3,4,5,6);
+    r.Play(card,1);
+    int expected=card==1?(12+r.Value(1))/2+5:7+r.Value(card)+11;
+    Check(r.Detonation==foe.Place && r.Marked==null && foe.Hp==hp-expected,"Arc dice, crit and save");
+}
+foreach(int bell in new[]{3,6,9,10,12,15})
+{
+    for(int y=0;y<Run.Rows;y++)
+    for(int x=0;x<Run.Columns;x++)
+    {
+        var center=new Cell(x,y);
+        Check(Run.InPattern(bell,center,center),"Targets original tile");
+        Check(Enumerable.Range(0,Run.Columns*Run.Rows).Select(i=>new Cell(i%Run.Columns,i/Run.Columns))
+            .Any(c=>Math.Abs(c.X-x)+Math.Abs(c.Y-y)<=3 && !Run.InPattern(bell,center,c)),"Escape in 15 feet");
+    }
+}
+static (Run r,Scripted d) Showdown()
+{
+    var d=new Scripted();
+    var r=new Run(false,d);
+    for(int i=1;i<=3;i++)
+    {
+        Visit(r,r.Map.Routes[1].Stop);
+        r.ResolveEvent(false);
+        r.EnterRound();
+        r.Foes[0].Hurt(200);r.Foes[2].Hurt(200);
+        d.Set(20,1,1,1);
+        r.Roll();
+        if(i==3) break;
+        r.Foes[1].Hurt(r.Foes[1].Hp-1);
+        d.Set(20,6,6);
+        r.Play(3,1);
+        Check(r.Phase==Phase.Camp && r.Warning==null,"No telegraph on ordinary waves");
+        r.Continue();
+    }
+    Check(r.Guardian==r.Foes[1] && r.Warning==r.Hero && r.InDanger(r.Hero),"Boss telegraphs before turn");
+    return (r,d);
+}
+{
+    var (r,d)=Showdown();
+    var original=r.Hero;
+    Check(r.Move(new(2,3)) && r.Move(new(1,3)) && !r.InDanger(r.Hero) && r.Warning==original,"Locked target");
+    int hp=r.Hp;
+    r.EndTurn();
+    Check(r.Casting,"Cast replaces attack");
+    r.Respond();
+    Check(r.Hp==hp && r.Taken==0 && r.EnemyMiss && r.Warning==null && r.Phase==Phase.Play,"Escape consumes turn");
+    r.EndTurn();
+    while(r.Phase==Phase.Reply) r.Respond();
+    Check(r.Turn==3 && r.Warning==r.Hero,"Retargets every other turn");
+}
+{
+    var (r,d)=Showdown();
+    int hp=r.Hp;
+    r.Use(Tactic.Dodge);
+    r.EndTurn();
+    d.Set(1,20,5,6);
+    r.Respond();
+    Check(r.Save==20 && r.Hp==hp-5 && r.Phase==Phase.Play,"Dodge grants advantage, save rounds down");
+}
+{
+    var (r,d)=Showdown();
+    r.Foes[1].Hurt(r.Foes[1].Hp-1);
+    d.Set(20,5,5);
+    r.Play(3,1);
+    Check(r.Warning==null && r.Phase==Phase.Camp,"Killing the boss cancels the cast");
+}
+int crits=0,misses=0,goblins=0,deaths=0,brews=0,sigils=0,evades=0,bursts=0;
 var seen=new HashSet<string>();
 var endings=new HashSet<bool>();
 foreach(bool mage in new[]{false,true})
@@ -364,7 +459,33 @@ foreach(bool mage in new[]{false,true})
             if(r.CanDrink && r.Hp<r.MaxHp-11) { r.Drink();continue; }
             if(r.CanTalent && (r.Mage || r.MaxHp-r.Hp>=7)) { r.UseTalent();continue; }
             if(r.CanPlay(2)) { r.Play(2);continue; }
-            if(!r.ActionReady && !r.ExtraStrike) { r.EndTurn();continue; }
+            if(!r.ActionReady && !r.ExtraStrike)
+            {
+                if(r.InDanger(r.Hero) && r.Steps>0)
+                {
+                    bool Safe(List<Cell> path)
+                    {
+                        var from=r.Hero;
+                        foreach(var to in path)
+                        {
+                            if(r.Foes.Any(f=>r.Provokes(f,from,to))) return false;
+                            from=to;
+                        }
+                        return path.Count>0;
+                    }
+                    var exit=Enumerable.Range(0,Run.Rows*Run.Columns).Select(i=>new Cell(i%Run.Columns,i/Run.Columns))
+                        .Where(c=>!r.InDanger(c) && r.Open(c)).OrderBy(c=>c.Distance(r.Hero))
+                        .Select(c=>Crossroads.Search(r.Hero,c,r.Open,r.Steps)).FirstOrDefault(Safe);
+                    if(exit!=null)
+                    {
+                        foreach(var cell in exit) Check(r.Move(cell),"Move off projected attack");
+                        Check(!r.InDanger(r.Hero),"Outside projection");
+                        evades++;
+                    }
+                }
+                r.EndTurn();
+                continue;
+            }
             int target=Array.IndexOf(r.Foes,living.MinBy(f=>f.Place.Distance(r.Hero)*1000+f.Hp));
             bool fire=r.CanPlay(1) && living.Count(f=>f.Place.Distance(r.Hero)<=4)>=2;
             while(!fire && r.Steps>0 && !r.InRange(0,target) && !mage)
@@ -382,6 +503,7 @@ foreach(bool mage in new[]{false,true})
             int card=fire?1:!mage && r.InRange(0,target)?0:3;
             if(!r.CanPlay(card) || !r.InRange(card,target)) { r.EndTurn();continue; }
             r.Play(card,target);
+            if(r.Detonation!=null) bursts++;
             if(r.Accuracy==20) crits++;
             if(r.Accuracy>0 && r.DamageRoll==0) misses++;
             if(r.Accuracy==1) Check(r.LastAmount==0,"Natural 1");
@@ -396,7 +518,8 @@ foreach(bool mage in new[]{false,true})
 Check(crits>0 && misses>0 && goblins>0 && deaths>0 && brews>0 && sigils>0,"Random event coverage");
 Check(endings.Count==2 && new[]{"Thorn Prince","Mirrorwing","Ice Marshal","Blind Astrologer","The Tollkeeper"}.All(seen.Contains),
     "Both endings and all chapter bosses");
-Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Crits {crits}, misses {misses}, goblins {goblins}, death saves {deaths}.");
+Check(evades>0 && bursts>0,"Tactical choices");
+Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Crits {crits}, misses {misses}, goblins {goblins}, death saves {deaths}, evades {evades}, arc bursts {bursts}.");
 
 sealed class Scripted():Random(8)
 {

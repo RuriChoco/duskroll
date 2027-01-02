@@ -337,14 +337,15 @@ public partial class Battle
     void CheckBanner()
     {
         bool noCheck=!replying && effect is 1 or 2;
-        string title=replying?(attackers.Length==0?"Enemy movement":$"{attackers[0].Name} attacks"):Run.Card(effect);
-        int result=replying?game.EnemyRoll:game.Accuracy;
+        string title=castArea!=null?game.Technique:replying?(attackers.Length==0?"Enemy movement":$"{attackers[0].Name} attacks"):Run.Card(effect);
+        int result=castArea!=null?game.Save:replying?game.EnemyRoll:game.Accuracy;
         string text=Impact?(replying?game.Response:game.Result):title;
         string color=replying?Red:effect==2?Blue:Gold;
         float w=Math.Clamp(body.GetStringSize(text,fontSize:23).X+134,240,690);
         Panel(720-w/2,90,w,55,Glass,color,18);
         Label(text,753,117,23,Cream,false,w-111);
-        if(noCheck || replying && attackers.Length==0) Icon(noCheck?effect:0,759-w/2,117,43);
+        if(castArea!=null && Impact && game.EnemyMiss) Diamond(759-w/2,117,12,Mint);
+        else if(noCheck || replying && attackers.Length==0) Icon(noCheck?effect:0,759-w/2,117,43);
         else RollingDie(V(757-w/2,117),41,Mathf.Pow(Math.Max(0,1-progress/Contact),2)*8,0,Impact?result:0);
     }
 
@@ -388,13 +389,26 @@ public partial class Battle
         else if(game.Result.Length>0) Caption(game.Result,cy,Gold,cx,raised?490:670);
         else if(game.Response.Length>0 && flash>-3) Caption(game.Response,cy,Mint,cx,raised?490:660);
         else if(usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
-        if(forecast) return;
+        if(forecast || Entrance) return;
+        bool warning=game.Warning!=null && game.Phase==Phase.Play;
+        if(warning)
+        {
+            bool risk=game.InDanger(game.Hero);
+            Caption($"{game.Technique}   •   "+(risk?$"Leave stripes before End turn   •   DEX DC {game.TechniqueDC} for half":"Safe here   •   Avoid striped tiles"),
+                102,risk?Red:Mint,720,758);
+        }
         if(inspected>=0 || (inspectTime>0 && !roll))
         {
-            var f=game.Foes[inspected>=0?inspected:target];
-            Caption($"{f.Name}   •   AC {f.AC}   •   +{f.Attack} to hit   •   {f.Reach*5} ft   •   {f.Trait}",101,Cream);
+            int index=inspected>=0?inspected:target;
+            var f=game.Foes[index];
+            string details=$"+{f.Attack} to hit   •   {f.Reach*5} ft";
+            if(game.Phase==Phase.Play && game.CanPlay(skill))
+                details=game.InRange(skill,index)?$"{Run.Card(skill)} {game.HitChance(skill,f)/100.0:0.##}% hit":$"{Run.Card(skill)} out of range";
+            string mark=game.Marked==f?"   •   Arc +1d6":"";
+            Caption($"{f.Name}   •   AC {f.AC}   •   {details}   •   {f.Trait}{mark}",warning?145:101,Cream,720,862);
         }
-        else if(overSigil) Caption(game.SigilEffect,101,game.HealingSigil?Mint:"efb8ff");
+        else if(overSigil) Caption(game.SigilEffect,warning?145:101,game.HealingSigil?Mint:"efb8ff");
+        else if(hoveredCard==3 && !warning) Caption("Bolt marks a foe   •   Your next hit on it adds 1d6",101,Mint);
         else if(lesson>=0) Tutorial();
         else if(roll && game.Hp>0 && (game.Round%3==0 || game.Round==Run.FerryRound))
             Caption($"{game.Foes[1].Name}   •   {game.Foes[1].Trait}",101,Gold);

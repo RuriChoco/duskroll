@@ -12,7 +12,7 @@ Duskroll is a public, offline single-player game. Anyone can inspect the source 
 
 ## Releases
 
-- Download from [GitHub Releases](https://github.com/RuriChoco/duskroll/releases). Compare the release digest with `Get-FileHash .\Duskroll-v0.6.0-win-x64.zip` in PowerShell. The builds are unsigned. A matching digest checks the download against the published archive.
+- Download from [GitHub Releases](https://github.com/RuriChoco/duskroll/releases). Compare the release digest with `Get-FileHash .\Duskroll-v0.7.0-win-x64.zip` in PowerShell. The builds are unsigned. A matching digest checks the download against the published archive.
 - Export from a clean checkout. Keep signing keys and access tokens outside the project. The export preset disables script content and debug symbols; compiled .NET assemblies remain inspectable.
 - `package.py` selects the executable, resource pack, declared .NET runtime files and specific notices. Avoid adding credentials or personal files to game resources.
 - Run `dotnet list Duskroll.csproj package --vulnerable --include-transitive` and the tests in the README before a release.

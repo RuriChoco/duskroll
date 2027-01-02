@@ -88,6 +88,8 @@ public partial class Run
         Choice=null;
         ChimeTaken=EventResolved=false;
         Ward=Foresight=false;
+        Marked=null;
+        Detonation=Warning=null;
         Status=Affliction.None;
         Message="Choose a crossing";
         Foes=[];

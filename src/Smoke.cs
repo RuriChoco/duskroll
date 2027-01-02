@@ -51,6 +51,7 @@ public partial class Battle
         }
         void Capture(string name)
         {
+            if(OS.IsDebugBuild()) GD.Print($"Capture {name} at {clock:F3}s");
             using var image=GetViewport().GetTexture().GetImage();
             if(image.SavePng($"user://{name}.png")!=Error.Ok) throw new Exception("Capture failed");
         }
@@ -292,13 +293,15 @@ public partial class Battle
             await Click(720,605);
             await Click(874,484);
             if(stage!=Stage.Menu) throw new Exception("Return");
-            if(OS.IsDebugBuild())
+            if(OS.IsDebugBuild() || OS.GetCmdlineUserArgs().Contains("--full-campaign"))
             {
                 // Play a complete seeded run through the same combat handlers without animation delays.
                 await Press(Key.Enter);
                 await Press(Key.Enter);
                 if(lesson!=-1) throw new Exception("Tutorial preference");
                 await Hover(0,0);
+                bool sawCast=false,sawFinish=false,sawWarning=false;
+                int recordedCast=0,recordedFinish=0;
                 for(int step=0;step<1200;step++)
                 {
                     if(stage==Stage.Epilogue)
@@ -359,20 +362,30 @@ public partial class Battle
                             if(!game.EventResolved) throw new Exception("Landmark decision");
                         }
                         await Click(720,673);
-                        if(game.Round is 3 or 6 or 9 or 12 or 15)
+                        if(game.Guardian!=null)
                         {
-                            await Show(.54);
+                            await Hover(0,0);
+                            await Show(.57);
+                            if(Entrance==reducedMotion) throw new Exception("Boss entrance motion");
                             Capture($"boss{game.Round}");
+                            await Show(.88);
                         }
                     }
                     if(game.Phase==Phase.Roll) game.Roll();
                     while(game.Phase==Phase.Reply)
                     {
                         StartMotion(true);
-                        AdvanceMotion(1);
+                        while(animating) AdvanceMotion(2);
                     }
                     if(game.Phase is Phase.Roll or Phase.Camp or Phase.Won) continue;
                     if(game.Phase!=Phase.Play) throw new Exception($"Round {game.Round}: {game.Phase}");
+                    if(game.Warning!=null && game.Turn==1 && game.ActionReady && game.BonusReady)
+                    {
+                        if(!game.InDanger(game.Hero)) throw new Exception("Warning missed origin");
+                        await Show(.64);
+                        Capture($"warning{game.Round}");
+                        sawWarning=true;
+                    }
                     var closest=game.Foes.Where(f=>f.Alive).MinBy(f=>f.Place.Distance(game.Hero)*1000+f.Hp)!;
                     int index=Array.IndexOf(game.Foes,closest);
                     // Cast from safety when Firestorm already covers multiple foes.
@@ -390,17 +403,49 @@ public partial class Battle
                         if(game.TalentReady) throw new Exception("Second Wind");
                     }
                     else if(game.CanPlay(2)) Cast(2);
-                    else if(!game.CanPlay(0)) End();
+                    else if(!game.CanPlay(0))
+                    {
+                        if(game.InDanger(game.Hero) && game.Steps>0)
+                        {
+                            foreach(var dir in Cell.Directions)
+                            {
+                                var to=game.Hero+dir;
+                                if(!game.Open(to) || game.InDanger(to) || game.Foes.Any(f=>game.Provokes(f,game.Hero,to))) continue;
+                                WalkTo(to);
+                                while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
+                                if(game.InDanger(game.Hero)) throw new Exception("Failed to evade");
+                                break;
+                            }
+                        }
+                        End();
+                    }
                     else if(fire) Cast(1);
                     else if(game.InRange(0,index)) Cast(0,index);
                     else if(game.CanPlay(3) && game.InRange(3,index)) Cast(3,index);
                     else End();
-                    if(game.Round==15 && game.Turn<=2) await Resolve();
-                    else while(animating) AdvanceMotion(1);
+                    while(animating)
+                    {
+                        if(castArea!=null && progress>=.51f && recordedCast!=game.Round)
+                        {
+                            Capture($"technique{game.Round}");
+                            recordedCast=game.Round;
+                            sawCast=true;
+                        }
+                        if(finisher && progress>=.52f && recordedFinish!=game.Round)
+                        {
+                            Capture($"finish{game.Round}");
+                            recordedFinish=game.Round;
+                            sawFinish=true;
+                        }
+                        if(game.Guardian!=null && (game.Round==15 || (game.Turn==1 || game.Round==3) && !replying ||
+                            castArea!=null && game.Turn==2 || finisher)) await Frame();
+                        else AdvanceMotion(2);
+                    }
                     await Frame();
                 }
                 if(stage!=Stage.Epilogue || !unlocked || game.Round!=15 || !game.Restored)
                     throw new Exception("Choir ending or unlock");
+                if(!sawCast || !sawWarning || !sawFinish) throw new Exception("Showdown coverage");
                 Capture("finale");
                 await Show(1.25);
                 await Press(Key.Enter);

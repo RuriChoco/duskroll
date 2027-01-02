@@ -58,14 +58,22 @@ public partial class Battle
     {
         if(!animating || reducedMotion || replying && attackers.Length==0) return Transform2D.Identity;
         var hero=Grid(Point(origin));
-        var focus=hero.Lerp(AimPoint,.46f);
-        focus.X=Math.Clamp(focus.X,400,1040);
-        focus.Y=Math.Clamp(focus.Y,270,534);
-        float ease=Mathf.SmoothStep(0,Contact,progress)*(1-Mathf.SmoothStep(.54f,1,progress));
+        var start=replying?AimPoint:hero;
+        var end=replying?hero:AimPoint;
+        float glide=Mathf.SmoothStep(.10f,.62f,progress);
+        float push=Spotlight?Mathf.SmoothStep(Contact,.58f,progress):0;
+        var focus=start.Lerp(end,.35f+.26f*glide).Lerp(impactPoint,push*.72f);
+        float ease=Mathf.SmoothStep(0,Contact,progress)*(1-Mathf.SmoothStep(.64f,1,progress));
         float kick=Impact?Mathf.Pow(1-After,4)*ImpactStrength:0;
-        float zoom=1+ease*(replying?.075f:effect==1?.066f:effect==2?.055f:.125f)+kick*.035f;
+        float baseZoom=castArea!=null?.13f:replying?.09f:effect==1?.08f:effect==2?.055f:.16f;
+        float zoom=1+ease*(baseZoom+push*(finisher?.47f:.31f))+kick*.04f;
         var offset=V(S(After*38),S(After*52+.8))*kick*4;
-        return new Transform2D(0,focus*(1-zoom)+offset).ScaledLocal(Vector2.One*zoom);
+        var center=V(720,405);
+        var pan=(center-focus)*ease*(.18f+.7f*push);
+        var shift=focus*(1-zoom)+pan;
+        shift.X=Mathf.Clamp(shift.X,1440*(1-zoom),0);
+        shift.Y=Mathf.Clamp(shift.Y,810*(1-zoom),0);
+        return new Transform2D(0,shift+offset).ScaledLocal(Vector2.One*zoom);
     }
 
     void LeavePrint(Vector2 p)

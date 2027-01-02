@@ -12,6 +12,10 @@ public partial class Battle
     float progress,elapsedFraction;
     int strikePattern;
     int victimIndex;
+    Cell? castArea;
+    bool finisher,critical,arcBurst;
+    Vector2 impactPoint;
+    bool Spotlight => animating && (castArea!=null || finisher || critical || arcBurst);
     Foe[] attackers=[];
     Vector2 castPoint;
     bool Impact => progress>=Contact;
@@ -29,6 +33,8 @@ public partial class Battle
         animating=true;
         replying=enemies;
         progress=elapsedFraction=0;
+        finisher=critical=arcBurst=false;
+        castArea=enemies && game.Casting ? game.Warning : null;
         if(!enemies && effect==0) strikePattern=(strikePattern+1)%3;
         origin=game.Hero;
         walker=Point(origin);
@@ -38,24 +44,28 @@ public partial class Battle
         if(enemies)
         {
             BeginEnemyMove();
-            attackers=game.Acting is Foe foe && game.Threat(foe)?[foe]:[];
+            attackers=game.Acting is Foe foe && (castArea!=null || game.Threat(foe))?[foe]:[];
         }
         if(AimPoint.X!=Grid(walker).X) facing=Math.Sign(AimPoint.X-Grid(walker).X);
         backView=false;
-        CombatSound(enemies || effect==0?Cue.Swish:Cue.Charge);
+        impactPoint=castArea is Cell area?Grid(Point(area)):enemies?Grid(walker):AimPoint;
+        CombatSound(castArea!=null?Cue.Gather:enemies || effect==0?Cue.Swish:Cue.Charge);
     }
 
     void AdvanceMotion(float delta)
     {
         bool before=!Impact;
-        elapsedFraction=Math.Min(1,elapsedFraction+delta/(replying?attackers.Length==0?.43f:.76f:effect==0?.58f:.72f));
+        float duration=castArea!=null?1.12f:replying?attackers.Length==0?.34f:.66f:effect==0?.56f:.72f;
+        if(!before && !reducedMotion && Spotlight)
+            duration+=finisher?.76f:critical?.48f:.22f;
+        elapsedFraction=Math.Min(1,elapsedFraction+delta/duration);
         progress=elapsedFraction;
         if(before && Impact)
         {
             if(replying)
             {
                 game.Respond();
-                CombatSound(game.Taken>0?Cue.Hit:game.EnemyMiss || attackers.Length==0?Cue.Swish:Cue.Clang);
+                CombatSound(castArea!=null?Cue.Break:game.Taken>0?Cue.Hit:game.EnemyMiss || attackers.Length==0?Cue.Swish:Cue.Clang);
             }
             else
             {
@@ -64,13 +74,19 @@ public partial class Battle
                     1=>Cue.Flame,2=>Cue.Clang,3=>Cue.Thunder,_=>Cue.Hit
                 });
             }
+            finisher=game.Phase is Phase.Camp or Phase.Won;
+            critical=replying?game.EnemyRoll==20:game.Accuracy==20;
+            arcBurst=game.Detonation!=null;
+            if(game.Detonation is Cell arc) impactPoint=Grid(Point(arc));
+            else if(replying && finisher && game.CounterTarget!=null) impactPoint=Grid(Point(game.CounterTarget.Place));
+            if(finisher || critical || arcBurst) CombatSound(arcBurst?Cue.Arc:Cue.Break);
             flash=.55f;
         }
-        // Slow the first few frames of a hit, then recover inside the original action time.
+        // Stretch contact without advancing the rules a second time.
         if(!reducedMotion && Impact && elapsedFraction<1)
         {
             float t=After;
-            float hold=.17f*ImpactStrength;
+            float hold=Spotlight?.30f:.17f*ImpactStrength;
             float remap=t<hold?t*.23f:hold*.23f+(t-hold)*(1-hold*.23f)/(1-hold);
             progress=Contact+remap*(1-Contact);
         }
@@ -79,7 +95,7 @@ public partial class Battle
         FinishAction();
     }
 
-    enum Cue { Swish, Charge, Hit, Clang, Flame, Thunder }
+    enum Cue { Swish, Charge, Hit, Clang, Flame, Thunder, Gather, Break, Arc }
     // Short, deterministic noise bursts and resonances. Never consume the gameplay RNG.
     void CombatSound(Cue cue)
     {
@@ -101,6 +117,10 @@ public partial class Battle
                     Cue.Hit=>(Math.Sin(a*(61+135*Math.Exp(-30*t)))+noise*Math.Exp(-40*t))*Math.Exp(-13*t),
                     Cue.Clang=>(Math.Sin(a*886)+.53*Math.Sin(a*1434)+noise*Math.Exp(-70*t))*Math.Exp(-9*t),
                     Cue.Flame=>(low*3+.65*Math.Sin(a*(54+80*Math.Exp(-9*t))))*Math.Exp(-6*t),
+                    Cue.Gather=>(low*1.8+Math.Sin(a*(39+150*t*t)))*Math.Sin(t*Math.Tau),
+                    Cue.Break=>(1.4*Math.Sin(a*(46+220*Math.Exp(-28*t)))+noise*Math.Exp(-19*t)
+                        +.5*Math.Sin(a*917)*Math.Exp(-7*t))*Math.Exp(-5.4*t),
+                    Cue.Arc=>(noise*Math.Exp(-17*t)+Math.Sin(a*(112+490*Math.Exp(-12*t)))+.45*Math.Sin(a*1532))*Math.Exp(-7*t),
                     _=>(noise+Math.Sin(a*79))*(.4+.6*Math.Abs(Math.Sin(a*19)))*Math.Exp(-9*t)
                 };
                 short s=(short)(5400*wave*Math.Clamp((.5-t)*40,0,1)*Math.Min(1,t*500));
@@ -155,6 +175,7 @@ public partial class Battle
         if(replying)
         {
             if(attackers.Length==0) { Actor(hero,p,false,false,facing);return; }
+            if(castArea!=null && (!Impact || game.EnemyMiss)) { Actor(hero,p,false,false,facing);return; }
             float kick=S(Mathf.Pi*Math.Min(1,After*1.45f));
             if(Impact && game.EnemyMiss)
             {
@@ -190,6 +211,12 @@ public partial class Battle
         var dir=(Grid(walker)-Grid(Point(f.Place))).Normalized();
         int face=dir.X<0?-1:1;
         float size=f.Sprite is "king" or "keeper" || game.Foes[1]==f && game.Round%3==0?105:82;
+        if(castArea!=null && !hurt)
+        {
+            float raise=Mathf.SmoothStep(.01f,.34f,progress)*(1-Mathf.SmoothStep(.42f,.58f,progress));
+            Pose(f.Sprite,p,face,Impact?5:4,-.21f*raise+.23f*Reach,raise*38,Mathf.Lerp(-.54f,1.82f,Swing),size);
+            return;
+        }
         if(hurt)
         {
             float kick=S(Mathf.Pi*Math.Min(1,After*1.3f));
@@ -219,7 +246,7 @@ public partial class Battle
     {
         if(reducedMotion) return;
         float weight=S(progress*Math.PI);
-        DrawRect(new(-100,-100,1640,1010),new Color(C("090b26"),.23f*weight));
+        DrawRect(new(-100,-100,1640,1010),new Color(C("090b26"),(Spotlight?.43f:.23f)*weight));
         var hero=Grid(Point(origin));
         if(replying)
         {
@@ -394,8 +421,20 @@ public partial class Battle
     void CombatEffects()
     {
         var hero=Grid(Point(origin))-V(0,10);
+        if(Impact && Spotlight && !reducedMotion) ImpactRays(impactPoint-V(0,13));
+        if(Impact && game.Detonation is Cell arc)
+        {
+            var burst=Grid(Point(arc))-V(0,16);
+            Sparks(burst,"77ffff",true);
+            if(!reducedMotion) DrawArc(burst,30+After*98,0,Mathf.Tau,60,new Color(C(Mint),1-After),5,true);
+        }
         if(replying)
         {
+            if(castArea is Cell pattern)
+            {
+                TechniqueEffect(pattern,hero);
+                return;
+            }
             foreach(var f in attackers)
             {
                 var from=Grid(Point(f.Place))-V(0,17);

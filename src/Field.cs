@@ -348,6 +348,9 @@ public partial class Battle
             var p=Grid(Point(c));
             bool nearby=!Busy && game.Phase==Phase.Play && reachable.Contains(c);
             Ground(game.Choice?.Stop==Stop.Ruins || game.Round==10 ? 4 : (x+y)%2==0?3:0,Variant(x,y),p.X,p.Y,93,73);
+            if((game.Phase==Phase.Play && !Busy && game.InDanger(c)) ||
+                (animating && castArea is Cell zone && !Impact && Run.InPattern(game.Round,zone,c)))
+                WarningTile(p,c);
             if(nearby || c==game.Hero)
             {
                 bool hover=!Busy && new Rect2(p.X-47,p.Y-37,94,74).HasPoint(GetLocalMousePosition());
@@ -413,6 +416,16 @@ public partial class Battle
                 if(!f.Alive) continue;
                 p=move;
                 if(f.Enraged) Embers(p,14,Red);
+                if(game.Marked==f)
+                {
+                    float r=reducedMotion?12:12+2*S(clock*5);
+                    Diamond(p.X-31,p.Y-31,r+3,Ink);
+                    Diamond(p.X-31,p.Y-31,r,Mint);
+                    Diamond(p.X-31,p.Y-31,5,"6740c5");
+                }
+                if(!Busy && game.Phase==Phase.Play && hoveredCard==1 && game.InRange(1,i))
+                    CornersAt(p,"ff914f");
+                if(Spotlight && !reducedMotion) continue;
                 Box(p.X-37,p.Y+16,74,18,"19142b");
                 Box(p.X-36,p.Y+17,72f*f.Hp/f.MaxHp,16,"a12d4a");
                 Label($"{f.Hp} HP",p.X,p.Y+25,16);

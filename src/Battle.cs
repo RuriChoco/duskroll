@@ -269,12 +269,14 @@ public partial class Battle : Node2D
 			Arena();
 			worldLens=Transform2D.Identity;
 			DrawSetTransformMatrix(worldLens);
+			if(sheet==Sheet.None && Entrance) Introduce(game.Guardian!);
 		}
 		if (BattleActive || game.Phase==Phase.Travel)
 		{
 			if(sheet==Sheet.None)
 			{
-				FieldHud();
+				if(Spotlight && !reducedMotion) ActionFrame();
+				else FieldHud();
 				if(rolling>0) RollAnimation();
 			}
 		}

@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Take the Knight or Ember Mage across four regions and up to fifteen procedurally generated crossings. Choose one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.6.0/Duskroll-v0.6.0-win-x64.zip)** · [Watch gameplay](https://github.com/RuriChoco/duskroll/releases/download/v0.6.0/Duskroll-v0.6.0-city.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.7.0/Duskroll-v0.7.0-win-x64.zip)** · [Watch gameplay](https://github.com/RuriChoco/duskroll/releases/download/v0.7.0/Duskroll-v0.7.0-showdown.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -26,7 +26,7 @@ Wine 11.0 stable was used for compatibility testing with the OpenGL renderer. Fr
 
 Choose **New Game → Knight**. Open **Routes** to preview all ten crossings. Follow a trail with WASD or the left stick, or click a landmark to walk there. Select **Visit** while nearby. This commits to that lane and its weather. On the next crossing you can stay in your lane or move one lane over.
 
-**Settings → Motion → Reduced** disables combat zoom and shake, keeps the rolling die centered and softens movement and particle effects. Turn timing and dice odds are the same in both modes.
+**Settings → Motion → Reduced** skips the boss introductions, slow motion and cinematic framing. It disables combat zoom and shake, keeps the rolling die centered and softens movement and particle effects. The danger markings, turn order and dice odds are the same in both modes.
 
 ![The route chart shows weather and services for each possible path](docs/routes.png)
 
@@ -35,6 +35,18 @@ The Trader sells gear and healing. The Forge turns runes into stronger cards or 
 Clear three waves to unlock the Ember Mage. Closing the game ends your run. The Mage unlock, controls, audio, motion and tutorial settings persist.
 
 ## Combat
+
+### Fighting a guardian
+
+At bells 3, 6, 9, 10, 12 and 15, watch for a striped pattern under your feet. The guardian has already picked its target. You can attack first and then move, as long as you end your turn off the stripes. Look for **Safe here** before ending your turn. You can roll initiative immediately during the guardian's entrance.
+
+![A guardian announces a special attack](docs/guardian.png)
+
+Check the route out. A red diamond warns that leaving melee reach will provoke a strike. **Disengage** to escape safely, or **Dodge** to roll the Dexterity save with advantage if you have to stay. Defeating the guardian cancels the attack.
+
+![Striped danger tiles show where the guardian will strike](docs/warning.png)
+
+### Your turn
 
 Duskroll adapts the 2014 fifth-edition combat rules for solo play. Click the d20 or press **Space / LB** to roll initiative. Everyone rolls a fair d20 and adds their Dexterity modifier. Highest goes first. The same order repeats until the battle ends.
 
@@ -51,11 +63,15 @@ Once per fight, the Knight can use **Second Wind** to heal and the Mage can **Re
 | Strike | Action | Adjacent enemy. Longsword 1d8 or staff 1d6, plus Strength modifier |
 | Firestorm | Action + slot | 3d6 as Knight or 4d6 as Mage. Foes within 20 ft make individual Dexterity saves for half |
 | Guard | Bonus | 1d4 + 1 temporary HP. Keep the higher pool |
-| Bolt | Action | 1d10 ranged cantrip within 35 ft. Costs no slot |
+| Bolt | Action | 1d10 ranged cantrip within 35 ft. Marks a surviving foe. Costs no slot |
 
 The four overlapping cards show a shortcut and their cost (A or B). [Hover to lift a card](docs/hand.png) and inspect its dice and range. Choose Strike or Bolt and click an enemy. Firestorm and Guard activate immediately. The Knight has one spell slot per fight and the Mage has two.
 
-Hover over a foe or cycle targets to inspect Armor Class (AC), attack bonus and range. **d20 + ability modifier + proficiency** must meet or beat AC. A natural 1 misses and a natural 20 rolls the damage dice twice. Feint grants advantage: roll twice and keep the higher die. An adjacent enemy gives Bolt disadvantage: keep the lower die. The two cancel.
+Hover over a foe or cycle targets to inspect Armor Class (AC), enemy traits and your selected attack's chance to hit. **d20 + attack bonus** must meet or beat AC. A natural 1 misses and a natural 20 rolls the damage dice twice. Feint grants advantage: roll twice and keep the higher die. An adjacent enemy gives Bolt disadvantage: keep the lower die. The two cancel.
+
+**Arc marks:** A mint diamond means Bolt has primed an enemy. Land a Strike, another Bolt or Firestorm on that foe for an extra 1d6 damage. A critical attack doubles the extra die too. A miss leaves the mark intact. You can mark one foe at a time.
+
+![The Knight lands the final blow in slow motion](docs/finish.png)
 
 ![A melee attack resolves against the enemy's Armor Class](docs/strike.png)
 
@@ -120,8 +136,8 @@ wine build/Duskroll/Duskroll.exe -- --smoke-test
 
 The first command checks profile parsing, 3,000 routes, combat rules, landmark decisions and 1,000 seeded runs covering both endings. The second opens a game window and checks controls, menus, movement, chimes, route selection, crafting, initiative, spell slots, tactics, the bestiary and equipping a die. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through fifteen bells, casts as the unlocked Mage and exercises death saves.
 
-Add `--reduced-motion` after `--smoke-test` to play through with the steady combat camera.
+Add `--reduced-motion` after `--smoke-test` to play through with the steady combat camera. Add `--full-campaign` to run the longer fifteen-bell test in an exported build as well.
 
-`src/Turns.cs` resolves combat and `Run.cs` handles encounters and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles, `Combat.cs` animates individual attacks, and `Motion.cs` handles the camera and environmental effects. `Hud.cs` draws the floating controls and `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
+`src/Turns.cs` resolves combat, `Showdown.cs` defines guardian patterns and arc marks, and `Run.cs` handles encounters and progression. `Expedition.cs` generates crossings and searches paths. `Field.cs` draws the world and battles, `Combat.cs` animates individual attacks, `Cinematics.cs` draws guardian entrances and impact effects, and `Motion.cs` handles the camera and environmental effects. `Hud.cs` draws the floating controls and `Controls.cs` handles bindings. Run `python3 tools/field_art.py` with Pillow to rebuild the field sprite sheets. Original pixel sprites and the valley background are in `art/`. Cinzel and Alegreya Sans use the SIL Open Font License; their notices and Godot's license and third-party credits are included there.
 
 See [Security](SECURITY.md) for the limits of offline saves and public releases.

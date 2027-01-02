@@ -223,16 +223,16 @@ public partial class Battle
                 ("Side trails","Follow the gold bell for a chime. Six chimes change the ending in Chapter II."),
                 ("Initiative","Everyone rolls d20 + DEX once. Highest acts first. You win ties."),
                 ("Each turn","Move up to 30 ft in 5 ft steps. Use one action (A) and one bonus (B), then End turn."),
-                ("Attack","Strike or Bolt: d20 + ability + proficiency vs Armor Class. A tie hits. A 1 misses."),
+                ("Attack","Strike or Bolt must meet AC. Hover a foe or cycle targets to see your hit chance."),
                 ("Critical hit","A natural 20 hits and rolls the damage dice twice. All d20 faces have a 5% chance."),
                 ("Firestorm","Spend one slot. Enemies within 20 ft each make a DEX save for half damage."),
                 ("Bonus","Guard grants temporary HP. Feint gives advantage on your next attack this turn."),
-                ("Two dice","Advantage takes the higher d20. Disadvantage takes the lower. They cancel."),
+                ("Arc marks","Bolt marks one foe. Your next hit on it or Firestorm adds 1d6 and clears the mark."),
                 ("Position","An adjacent foe gives Bolt disadvantage. Red diamonds warn of a risky retreat."),
                 ("Reaction","Leaving melee reach provokes a free strike. Disengage prevents this for the turn."),
                 ("Tactics",$"{KeyName(13)} opens the log, maneuvers, your class ability and tonics from the trader or forge."),
                 ("Death saves","At 0 HP, roll 10+ three times to rise. Three failures end the run. A 1 fails twice."),
-                ("Progression","Clear bell 3 to unlock the Mage. Open your portrait for ability scores and relics.")
+                ("Boss attacks","Leave striped tiles before ending your turn. Dodge helps the DEX save for half.")
             ];
             for(int i=0;i<tips.Length;i++)
             {
