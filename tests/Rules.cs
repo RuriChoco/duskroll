@@ -30,7 +30,8 @@ Check(ranks.Count(x=>x==Rank.Ancient)==2 && ranks.Count(x=>x==Rank.Elite)==8 &&
 var stops=new HashSet<Stop>();
 for(int seed=0;seed<1000;seed++)
 {
-    var map=new Crossroads(seed,1);
+    var map=new Crossroads(seed,1+seed%Run.LastRound);
+    Check(map.Path(Crossroads.Spawn,map.Chime).Count>0,"Reachable lost chime");
     Check(map.Routes.Select(r=>r.Stop).Distinct().Count()==3,"Three choices");
     foreach(var r in map.Routes)
     {
@@ -39,7 +40,7 @@ for(int seed=0;seed<1000;seed++)
         Check(path.Count>0 && path.All(map.Walkable) && path.Any(c=>map.At(c)==Tile.Bridge),"Connected crossings");
     }
 }
-Check(stops.Count==5,"Special events");
+Check(stops.Count==8,"Special events");
 static void Visit(Run r,Stop stop)
 {
     var route=r.Map.Routes.Where((_,i)=>r.Accessible(i)).First(x=>x.Stop==stop);
@@ -171,35 +172,168 @@ foreach(int[] saves in new int[][]{[1,9],[10,11,10],[20]})
     foreach(int n in saves) r.Roll();
     Check(saves[0]==1?r.Phase==Phase.Lost:r.Phase==Phase.Play && r.Hp==1 && r.Successes==0,"Death saves");
 }
-int crits=0,misses=0,goblins=0,deaths=0;
+foreach(var stop in new[]{Stop.Beacon,Stop.Oracle,Stop.Garden})
+foreach(var option in new[]{0,1,2})
+{
+    var dice=new Scripted();
+    var r=new Run(false,dice);
+    r.Map.Routes[0]=r.Map.Routes[0] with {Stop=stop};
+    Visit(r,stop);
+    r.EnterRound();
+    Check(r.EventPending && r.Phase==Phase.Visit,"Choose before fighting");
+    dice.Set(option==2?20:1);
+    int gold=r.Gold;
+    r.ResolveEvent(option>0);
+    Check(r.EventResolved && (option!=1 || r.Gold==gold+6),"Failed event check");
+    if(option==2) Check(stop switch {Stop.Beacon=>r.Ward && r.Chimes==1,
+        Stop.Garden=>r.Tonics==2,_=>r.Foresight},"Successful event check");
+    var state=(r.Runes,r.Chimes,r.Tonics,r.Gold,r.Ward,r.Foresight);
+    r.ResolveEvent(option==0);
+    Check(state==(r.Runes,r.Chimes,r.Tonics,r.Gold,r.Ward,r.Foresight),"Event already used");
+    r.EnterRound();
+    Check(r.Block==(r.Ward?8:0),"Ward carries into battle");
+    if(r.Foresight)
+    {
+        dice.Set(20,1,1,1);
+        r.Roll();
+        dice.Set(1,17,3);
+        r.Play(3,1);
+        Check(r.Accuracy==17 && r.BonusReady,"Oracle advantage without Feint");
+    }
+}
+{
+    var r=new Run(false,new Random(83));
+    r.Descend();
+    Check(r.Round==1 && r.Phase==Phase.Travel,"No early descent");
+    for(int i=0;i<2;i++)
+    {
+        foreach(var cell in r.Map.Path(r.Hero,r.Map.Chime)) Check(r.Move(cell),"Walk to chime");
+        foreach(var cell in r.Map.Path(r.Hero,Crossroads.Spawn)) Check(r.Move(cell),"Return to trail");
+    }
+    Check(r.Chimes==1 && r.Gold==41,"Cannot farm a chime");
+}
+{
+    var (r,d)=Battle();
+    r.Foes[1]=new Foe("Seer","seer",12,5){Place=new(7,3),Initiative=18};
+    r.EndTurn();
+    d.Set(1,19,4,20);
+    r.Respond();
+    Check(r.EnemyRoll==19 && r.Taken==7,"Seer rolls with advantage at range");
+    var guard=new Foe("Guard","guard",20,6);
+    Check(guard.AC==18,"Unbroken guard");
+    guard.Hurt(1);
+    Check(guard.AC==14,"Wounded guard");
+    var boss=new Foe("Keeper","keeper",72,8);
+    boss.Hurt(35);
+    Check(!boss.Enraged && boss.Attack==8,"Before enrage");
+    boss.Hurt(1);
+    Check(boss.Enraged && boss.Attack==10 && boss.Bonus==8,"Enrage at half HP");
+}
+{
+    var d=new Scripted();
+    var r=new Run(false,d);
+    Visit(r,Stop.Trader);
+    r.StockTonic(false);
+    r.Drink();
+    Check(r.Tonics==1,"Cannot spend tonic outside battle");
+    r.EnterRound();
+    var imp=new Foe("Imp","thorn",14,4){Place=new(4,3)};
+    imp.Hurt(7);
+    r.Foes[0]=imp;
+    d.Set(10,20,1,1,16,6,1);
+    r.Roll();
+    r.Respond();
+    Check(r.Hp==32 && imp.Hp==11 && r.Status==Affliction.Poisoned,"Drain and poison");
+    r.Drink();
+    Check(r.Hp==40 && r.Status==Affliction.None && r.Tonics==0 && !r.BonusReady && r.ActionReady,
+        "Tonic costs only the bonus action");
+}
+{
+    var dice=new Scripted();
+    var r=new Run(true,dice);
+    Visit(r,Stop.Trader);
+    r.StockTonic(true);
+    Check(r.Tonics==0,"No brewing at trader");
+    r.StockTonic(false);
+    Check(r.Tonics==1 && r.Gold==11,"Pack a tonic");
+    r.EnterRound();
+    dice.Set(20,1,2,3);
+    r.Roll();
+    r.Play(1);
+    r.UseTalent();
+    Check(!r.TalentReady && !r.BonusReady && r.Slots==2,"Rekindle once");
+}
+{
+    var (r,d)=Battle();
+    d.Set(15,6,20);
+    r.EndTurn();
+    r.Respond();
+    d.Set(1,1);
+    while(r.Phase==Phase.Reply) r.Respond();
+    Check(r.CanTalent && r.Hp==32,"Wounded Knight");
+    d.Set(4);
+    r.UseTalent();r.UseTalent();
+    Check(r.Hp==39 && !r.TalentReady && !r.BonusReady,"Second Wind once");
+}
+{
+    var r=new Run(false,new Random(31));
+    Visit(r,Stop.Forge);
+    r.StockTonic(true);
+    Check(r.Tonics==0 && r.Runes==1,"Brew requires two runes");
+    r.Equipped[0]=new("Star",0,1);
+    r.Equipped[1]=new("Star",1,1);
+    Check(r.SpellDC==13,"Star pair");
+}
+int crits=0,misses=0,goblins=0,deaths=0,brews=0,sigils=0;
+var seen=new HashSet<string>();
+var endings=new HashSet<bool>();
 foreach(bool mage in new[]{false,true})
 {
-    int wins=0;
+    int wins=0,rescues=0;
     for(int seed=0;seed<500;seed++)
     {
         var r=new Run(mage,new Random(seed));
-        for(int step=0;step<1200 && r.Phase is not (Phase.Won or Phase.Lost);step++)
+        for(int step=0;step<1800 && r.Phase!=Phase.Lost;step++)
         {
+            if(r.Phase==Phase.Won)
+            {
+                if(r.Below) { endings.Add(r.Restored);break; }
+                rescues++;
+                r.Descend();
+                Check(r.Round==11 && r.Hp==r.MaxHp && Enumerable.Range(0,3).All(r.Accessible),"Chapter II");
+            }
             if(r.Phase==Phase.Camp)
             {
                 Check(r.Dice.Count>=2 && r.Luck is >=0 and <=20,"Loot");
-                r.Continue();
+                var gift=(Gift)(seed%3);
+                int expected=r.Training(gift)+(r.TrainingCamp?1:0);
+                r.Continue(gift);
+                Check(r.Training(gift)==expected,"Gift progression");
                 r.EquipDie(Relic.Vale);
                 int ac=r.AC;
                 foreach(var die in r.Dice)
                 {
                     r.EquipDie(die);
                     Check(r.AC==ac+(die==Relic.Frost?1:die==Relic.Cursed?-2:0),"Die AC");
+                    Check(r.Speed==(die==Relic.Gale?8:6) && r.InitiativeBonus==r.Mod(Ability.Dex)+(die==Relic.Dawn?3:0),"Gale and Dawn");
                 }
                 r.EquipDie(r.Dice.Contains(Relic.Frost)?Relic.Frost:Relic.Vale);
             }
             if(r.Phase==Phase.Travel)
             {
+                if(seed%2==0)
+                {
+                    int count=r.Chimes;
+                    foreach(var tile in r.Map.Path(r.Hero,r.Map.Chime)) Check(r.Move(tile),"Chime path");
+                    Check(r.ChimeTaken && r.Chimes==count+1,"Collected chime");
+                    foreach(var tile in r.Map.Path(r.Hero,Crossroads.Spawn)) Check(r.Move(tile),"Return from chime");
+                }
                 var stop=r.Round%2==1?Stop.Forge:Stop.Trader;
                 var options=r.Map.Routes.Where((_,i)=>r.Accessible(i)).Select(n=>n.Stop).ToArray();
                 if(!options.Contains(stop)) stop=options.First();
                 if(r.Hp<r.MaxHp-20 && options.Contains(Stop.Shrine)) stop=Stop.Shrine;
                 Visit(r,stop);
+                r.ResolveEvent(seed%2==1);
                 if(stop==Stop.Trader)
                 {
                     if(r.Hp<r.MaxHp-8) r.Heal();
@@ -207,14 +341,28 @@ foreach(bool mage in new[]{false,true})
                         if(r.Offers[slot]!.Level>(r.Equipped[slot]?.Level??0)) r.Buy(slot);
                 }
                 if(stop==Stop.Forge)
+                {
+                    if(seed%4==0 && r.CanBrew)
+                    {
+                        var old=(r.Tonics,r.Runes);
+                        r.StockTonic(true);
+                        Check((r.Tonics,r.Runes)==(old.Tonics+1,old.Runes-2),"Brew costs two runes");
+                        brews++;
+                    }
                     while(r.Runes>0) r.Forge(1);
+                }
                 r.EnterRound();
+                foreach(var foe in r.Foes) seen.Add(foe.Name);
+                Check(r.Foes.All(f=>!r.Rocks.Contains(f.Place)) && r.Open(r.Hero),"Valid enemy placement");
+                if(r.Round>1) Check(r.Sigil is Cell sigil && r.Open(sigil),"Usable sigil");
                 if(r.Foes.Any(f=>f.Sprite=="loot")) goblins++;
             }
             if(r.Phase==Phase.Roll) { if(r.Hp==0) deaths++;r.Roll();continue; }
             if(r.Phase==Phase.Reply) { r.Respond();continue; }
             var living=r.Foes.Where(f=>f.Alive).ToArray();
             Check(living.Select(f=>f.Place).Distinct().Count()==living.Length && r.Open(r.Hero),"Occupancy");
+            if(r.CanDrink && r.Hp<r.MaxHp-11) { r.Drink();continue; }
+            if(r.CanTalent && (r.Mage || r.MaxHp-r.Hp>=7)) { r.UseTalent();continue; }
             if(r.CanPlay(2)) { r.Play(2);continue; }
             if(!r.ActionReady && !r.ExtraStrike) { r.EndTurn();continue; }
             int target=Array.IndexOf(r.Foes,living.MinBy(f=>f.Place.Distance(r.Hero)*1000+f.Hp));
@@ -222,7 +370,13 @@ foreach(bool mage in new[]{false,true})
             while(!fire && r.Steps>0 && !r.InRange(0,target) && !mage)
             {
                 var next=Cell.Directions.Select(d=>r.Hero+d).Where(r.Open).MinBy(c=>c.Distance(r.Foes[target].Place));
+                bool pickup=r.Sigil==next;
                 if(!r.Move(next)) break;
+                if(pickup)
+                {
+                    Check(r.Sigil==null && r.Pickup.Length>0,"Sigil consumed");
+                    sigils++;
+                }
             }
             if(r.Phase!=Phase.Play) continue;
             int card=fire?1:!mage && r.InRange(0,target)?0:3;
@@ -233,13 +387,15 @@ foreach(bool mage in new[]{false,true})
             if(r.Accuracy==1) Check(r.LastAmount==0,"Natural 1");
             if(r.Level>=5 && card==3) Check(r.Count(3)==2,"Cantrip scaling");
         }
-        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Level==6),"Terminal state");
+        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Level==7 && r.Round==15),"Terminal state");
         if(r.Phase==Phase.Won) wins++;
     }
-    Console.WriteLine($"{(mage?"Mage":"Knight")} wins: {wins}/500");
+    Console.WriteLine($"{(mage?"Mage":"Knight")} rescues: {rescues}/500; Chapter II wins: {wins}/500");
     Check(wins>0,"Winnable");
 }
-Check(crits>0 && misses>0 && goblins>0 && deaths>0,"Random event coverage");
+Check(crits>0 && misses>0 && goblins>0 && deaths>0 && brews>0 && sigils>0,"Random event coverage");
+Check(endings.Count==2 && new[]{"Thorn Prince","Mirrorwing","Ice Marshal","Blind Astrologer","The Tollkeeper"}.All(seen.Contains),
+    "Both endings and all chapter bosses");
 Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Crits {crits}, misses {misses}, goblins {goblins}, death saves {deaths}.");
 
 sealed class Scripted():Random(8)

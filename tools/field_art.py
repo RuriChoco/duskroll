@@ -20,11 +20,54 @@ def outlined():
     rim.alpha_composite(sprite)
     return rim
 K='1a1730'; W='fff1c3'; G='ffc052'; D='73374a'; A='d8474e'; F='7d82a9'; L='cedcfa'
-names=['knight','mage','goblin','skull','slime','bat','loot','king']
+def mask(name):
+    start(40)
+    if name=='moth':
+        for side in (-1,1):
+            def wing(x,y):return 20+x*side,y
+            poly([wing(0,17),wing(18,3),wing(17,18),wing(10,22),wing(16,26),
+                  wing(12,35),wing(4,29)],'69448d')
+            poly([wing(1,18),wing(17,6),wing(13,17),wing(6,20)],'59e3ec')
+            line([wing(0,21),wing(10,31),wing(13,27)],'df8afb',3)
+            blob(*wing(11,14),3,3,K);blob(*wing(11,14),1,2,W)
+            line([wing(1,15),wing(6,7),wing(8,6)],G,2)
+        blob(20,22,4,10,K);blob(20,17,5,5,'cf75fa');box(17,16,7,3,W)
+        box(19,23,3,7,G)
+    elif name=='thorn':
+        for dx in [0,19]:
+            line([(11+dx,16),(5+dx,7),(6+dx,1)],'824438',4)
+            line([(4+dx,8),(11+dx,6),(13+dx,2)],G,2)
+        blob(19,19,14,11,'236052')
+        for x in range(5,35,6):
+            poly([(x-2,19),(x+1,7+x%4),(x+6,17),(x+1,21)],'80bf4a')
+        box(9,18,22,7,K);box(12,19,5,3,'ff9246');box(23,19,5,3,'ff9246')
+        poly([(20,10),(24,15),(20,21),(16,15)],W)
+    elif name=='seer':
+        poly([(2,27),(6,14),(19,1),(31,7),(37,28)],'453783')
+        blob(20,19,13,9,'20174d')
+        line([(5,27),(10,12),(19,5),(31,12),(36,27)],'a08bfa',3)
+        poly([(9,18),(19,12),(30,18),(19,24)],'79efff')
+        blob(20,18,3,5,K);box(20,15,2,3,W)
+        box(18,3,4,6,G)
+    elif name in ['guard','keeper']:
+        boss=name=='keeper'
+        metal='ad633d' if boss else '466393'
+        edge='ffb83a' if boss else '92f4ff'
+        blob(20,18,14,13,metal)
+        box(6,14,28,15,metal);box(5,16,30,6,K);box(10,17,6,3,edge);box(24,17,6,3,edge)
+        box(18,5,4,22,edge);box(4,12,32,3,edge)
+        for x in [9,13,25,29]:box(x,24,2,6,K)
+        for x in [3,30]:poly([(x,4),(x+6,10),(x+5,21),(x,12)],edge)
+        if boss:
+            poly([(9,3),(16,8),(20,0),(24,8),(32,3),(29,13),(11,13)],G)
+            blob(20,9,3,3,'ff4545');box(19,7,2,2,W)
+    return outlined()
+
+names=['knight','mage','goblin','skull','slime','bat','loot','king','thorn','seer','guard','moth','keeper']
 actors=Image.new('RGBA',(48*16,48*len(names)*2))
 for row,name in enumerate(names):
-    head=Image.open(art/(name+'.png')).convert('RGBA')
-    flying=name in ['slime','bat']
+    head=mask(name) if row>=8 else Image.open(art/(name+'.png')).convert('RGBA')
+    flying=name in ['slime','bat','moth']
     if not flying: head=head.crop((0,0,40,31))
     head=head.resize((31,31 if flying else 24),0)
     for back in range(2):
@@ -40,10 +83,12 @@ for row,name in enumerate(names):
             armor,trim={
                 'knight':(F,A),'skull':('ccc2b4','853457'),'mage':('664198','be78ff'),
                 'king':('7e326b',G),'loot':('ab4d2c','fdc53d'),
+                'thorn':('217454','8fce51'),'seer':('372781','ad7bfa'),
+                'guard':('355895','8aeafa'),'keeper':('7d3646',G),
                 'goblin':('795040','a9c845')}.get(name,(F,L))
             if flying:
                 h=[40,37,40,37,26,42,30,33][frame]
-                if name=='bat' and running:
+                if name in ['bat','moth'] and running:
                     wings=head.resize((40,40),0)
                     for x in range(40):
                         flap=round([0,-4,-7,-4,0,4,7,4][gait]*max(0,(abs(20-x)-6)/14))
@@ -66,7 +111,7 @@ for row,name in enumerate(names):
                 for x in [12,32] if frame<4 else [12]:
                     blob(x,27+bounce,4,4,'474063');blob(x,26+bounce,4,3,armor)
                     box(x-2,24+bounce,5,1,W);box(x-2,30+step,5,5,'95544a')
-                if name=='mage':
+                if name in ['mage','seer']:
                     poly([(17,28),(30,28),(35,40),(12,40)],armor)
                     line([(13,39),(34,39)],trim,2);box(20,32,3,7,G)
                     if frame<4:
@@ -110,13 +155,19 @@ for row,name in enumerate(names):
             actors.alpha_composite(outlined(),(column*48,(row*2+back)*48))
 actors.save(art/'actors.png')
 
-terrain=Image.new('RGBA',(8*32,5*32))
+terrain=Image.new('RGBA',(8*32,11*32))
 colors=[
     ['316653','39765a','376f54','428159','46865e','65a465'],
     ['956549','b67e56','b17a50','bf8559','cc9461','e3ac70'],
     ['1f4363','286084','296882','2f7494','4592a3','69c5c7'],
     ['395c55','416a54','446e59','4a7558','528465','699e69'],
-    ['514160','62526a','67596e','75647e','796f86','8c829b']]
+    ['514160','62526a','67596e','75647e','796f86','8c829b'],
+    ['63323d','8b403b','984c3a','a65638','e88532','ffc66c'],
+    ['884234','a75839','b46541','c47642','df8d4e','fca951'],
+    ['344566','516785','5d7a97','6f90a8','82afc1','c8fbff'],
+    ['4d7295','6682a4','7192b6','85a2c0','a9d9e2','eeffff'],
+    ['192448','213459','263b68','2d4773','356977','63e5d7'],
+    ['233961','2a4674','365383','426398','5d8ab5','7fcfe2']]
 for y,pal in enumerate(colors):
     for x in range(8):
         start(32); box(0,0,32,32,pal[2])
@@ -128,12 +179,16 @@ for y,pal in enumerate(colors):
             box(u,v,rand(1,5 if y==2 else 3),1,pick(pal))
             if y in [0,3] and i%5==0:
                 box(u,v-1,1,2,pal[4]);box(u+2,v-2,1,2,pal[5])
+        if y>=9:
+            for j in (0,16):
+                box(0,j,32,1,pal[0]);box(0,j+1,32,1,pal[4])
+                box((j+8)%32,j,1,16,pal[0])
         if y==4:
             box(0,0,32,1,pal[4]);box(0,31,32,1,pal[0]);box(31,0,1,32,pal[0])
         terrain.paste(sprite,(32*x,32*y))
 terrain.save(art/'terrain.png')
 
-props=Image.new('RGBA',(64*12,64))
+props=Image.new('RGBA',(64*21,64))
 def store(i,outline=True):
     props.alpha_composite(outlined() if outline else sprite,(i*64,0))
 for i in range(3):
@@ -229,4 +284,82 @@ box(30,23,4,35,'a86441');box(28,25,8,6,G)
 poly([(26,27),(38,27),(41,16),(23,16)],'47344a')
 blob(32,13,7,8,'ff5934');blob(32,15,5,6,G);blob(32,16,3,4,W)
 store(11)
+# A greenhouse, a brass signal tower and the oracle's floating eye.
+start()
+for x in range(8,56,8):
+    box(x,32,7,23,'216556');box(x,32,2,23,'6ee6ba')
+poly([(4,33),(16,15),(33,6),(47,15),(60,33)],'34997a')
+for x in range(4,61,14):line([(32,6),(x,32)],'b6f386',2)
+box(4,32,56,4,G);box(24,37,16,21,'46253d');box(6,54,52,5,'81443c')
+for x in (10,16,42,50):blob(x,49,5,5,'68af49');blob(x,45,3,3,'ff88b0')
+store(12)
+start()
+poly([(9,59),(22,26),(42,26),(55,59)],'4b3853')
+for y in range(30,60,8):box(23-(y-30)//3,y,18+(y-30)*2//3,3,'be7641')
+box(10,53,44,6,G);box(15,22,34,7,'ab5b39');box(12,21,40,3,G)
+for x in [21,31,39]:
+    poly([(x-7,22),(x,4+x%7),(x+7,22)],'ff5c38');blob(x,18,4,5,G)
+blob(32,15,4,7,W)
+store(13)
+start()
+for y in [56,50,44]:blob(32,y,y-31,4,'8461aa');box(59-y,y-2,y*2-55,2,'df9dfc')
+blob(32,24,19,19,'472b76');blob(32,24,16,16,'9263ca')
+poly([(14,24),(32,13),(51,24),(32,35)],'74e4fc')
+blob(32,24,5,10,K);box(33,17,3,5,W)
+for x in [7,55]:blob(x,22,3,4,G)
+store(14)
+# Ice pines and branching corals for the submerged streets.
+for i in (15,16):
+    start()
+    box(28,29,8,32,'3b3653')
+    for y in [54,43,32]:
+        w=y//2-3
+        poly([(32,y-28),(32-w,y),(32+w,y)],'275276' if i==15 else '334873')
+        poly([(32,y-29),(32-w,y-5),(28,y-10),(33,y-5),(37,y-9),(32+w,y-5)],
+             'b3eaf3' if i==15 else '769ed4')
+    store(i)
+start()
+for x,y in [(8,25),(17,11),(31,5),(44,16),(56,22)]:
+    line([(31,59),(x,37),(x,y)],'14425d',9)
+    line([(31,56),(x,37),(x,y)],'2a988f',5)
+    line([(x,34),(x+5,y+10),(x+5,y+3)],'53d7be',3)
+    blob(x,y,3,4,'97fff0')
+for x in [16,27,36,49]:blob(x,53,7,5,'7847a5')
+store(17)
+# The old schoolhouse, a broken arch and glass anemones.
+start()
+box(10,26,43,34,'1c2446')
+for x in (11,25,39):
+    box(x,30,12,26,'394b75')
+    box(x+2,34,8,14,'171839')
+    box(x+3,35,6,11,'58c7c6' if x==11 else 'ffb464')
+    box(x+5,34,2,14,'242454');box(x+2,39,8,2,'242454')
+    box(x,48,12,3,'697fb2')
+box(42,7,7,19,'373862');box(41,6,9,3,'6674a0')
+poly([(3,30),(29,3),(59,30)],'202041')
+for y in (11,16,21,26):
+    box(33-y,y,2*y-6,4,'705084');box(33-y,y,2*y-6,1,'af7aae')
+line([(4,29),(29,3),(58,29)],'498ca5',2)
+box(5,29,54,3,'6289b0')
+for x in (8,13,32,48,54):
+    box(x,27,2,x%11+4,'3a998d')
+for x in range(6,60,9):blob(x,56,6,4,'295977')
+store(18)
+start()
+for x,h in [(10,14),(39,37)]:
+    box(x,h,16,57-h,'3f547d')
+    box(x+2,h,3,57-h,'799dba')
+    box(x+11,h,3,57-h,'2b3861')
+    for y in range(52,h,-11):box(x,y,16,2,'20345c')
+    box(x-4,54,24,6,'354169');box(x-4,54,24,2,'6ebdcb')
+    box(x-3,h,22,5,'557da0');box(x-3,h,22,2,'8bdfed')
+for x,y in [(10,10),(16,5),(26,3)]:
+    box(x,y,10,8,'4d7494');box(x,y,9,2,'81c6d8')
+line([(13,8),(23,16),(18,29),(7,33)],'2ca394',3)
+store(19)
+start()
+for x,y in [(17,45),(30,34),(45,41)]:
+    line([(x-5,55),(x,y)],'56b6bd',2)
+    blob(x,y,4,5,'7561cd');blob(x,y-2,3,3,'edadfd');box(x-1,y-4,2,2,W)
+store(20,False)
 props.save(art/'props.png')

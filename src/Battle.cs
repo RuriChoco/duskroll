@@ -7,7 +7,7 @@ namespace Duskroll;
 
 public partial class Battle : Node2D
 {
-	enum Sheet { None, Guide, Gear, Pause, Restart, Settings, Leave, Controls, Routes, Tactics }
+	enum Sheet { None, Guide, Gear, Pause, Restart, Settings, Leave, Controls, Routes, Tactics, Bestiary }
 	enum Stage { Loading, Menu, Story, Playing, Epilogue }
 	Sheet sheet;
 	Stage stage = Stage.Loading;
@@ -166,8 +166,10 @@ public partial class Battle : Node2D
 		path.Clear();
 		focus=0;
 		if (sheet==Sheet.Controls) { binding=-1; sheet=Sheet.Settings; }
+		else if(sheet==Sheet.Bestiary) sheet=Sheet.Guide;
 		else if (sheet is Sheet.Leave or Sheet.Restart) sheet=Sheet.Pause;
 		else if (sheet != Sheet.None) sheet = Sheet.None;
+		else if (stage==Stage.Epilogue && !game.Below) focus=1;
 		else if (stage is Stage.Story or Stage.Epilogue) Home();
 		else if (stage!=Stage.Playing) return;
 		else if (skill!=0) skill=0;

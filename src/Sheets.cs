@@ -34,7 +34,8 @@ public partial class Battle
                 Button(968,y,190,52,sold ? "Sold" : potion && game.Hp==game.MaxHp ? "Full" : $"{price} gold",
                     ()=>{if(potion) game.Heal();else game.Buy(slot);},false,buy);
             }
-            Label("Purchases replace gear. Match two Ash pieces for damage or two Oak for armor.",720,550,19,Pale);
+            Text($"Pack a tonic   •   Heal 12 HP in combat    ({game.Tonics}/3)",389,546,20,Mint);
+            Button(968,546,190,45,"24 gold",()=>game.StockTonic(false),false,game.CanBuyTonic);
         }
         else if(route.Stop==Stop.Forge)
         {
@@ -47,7 +48,22 @@ public partial class Battle
                 Button(962,y,186,48,"Craft",()=>Craft(n,V(420,y)),false,game.Runes>0);
             }
             ForgeSparks();
-            Label("Each attempt consumes 1 rune. Success chance: 75% for +1 power.",720,552,20,Pale);
+            Text("Craft: 1 rune, 75% chance.    Tonic: 2 runes, guaranteed.",365,552,19,Pale);
+            Button(962,552,186,43,$"Brew ({game.Tonics}/3)",()=>game.StockTonic(true),false,game.CanBrew,18);
+        }
+        else if(route.Stop is Stop.Beacon or Stop.Oracle or Stop.Garden)
+        {
+            var (line,safe,test,reward)=route.Stop switch {
+                Stop.Garden=>("A gardener offers you her last two roots.","Take 2 runes","WIS • Brew","Heal 12 and pack 2 tonics"),
+                Stop.Beacon=>("A bronze bell hangs above a rusted winch.","Sell for 30 gold","STR • Ring","Find a chime and start with 8 temporary HP"),
+                _=>("The oracle opens one eye. “Which future do you want?”","8 temporary HP","INT • Read","Gain advantage on attacks for this battle")
+            };
+            Prop(LandmarkArt(route.Stop),720,350,143);
+            Label(line,720,379,23);
+            Label($"DC 12: {reward}. On failure, collect 6 gold.",720,421,20,Mint);
+            Button(548,493,303,54,safe,()=>game.ResolveEvent(false),false,!game.EventResolved,18);
+            Button(892,493,303,54,test,()=>{game.ResolveEvent(true);Sound(842);},true,!game.EventResolved,18);
+            Label(game.EventResolved?"The path is clear.":"Take the sure reward or roll a d20 with your ability modifier.",720,551,19,Pale);
         }
         else
         {
@@ -55,32 +71,38 @@ public partial class Battle
             Label(route.Stop==Stop.Ruins ? "A Gatekeeper guards this pass. Defeat the wave for double gold." :
                 "You have claimed the blessing of this crossing.",720,535,23,Pale);
         }
-        Label(game.Message,720,600,23,Mint);
+        Label(game.Message,720,600,23,Mint,false,767);
         Button(720,673,335,60,$"Fight wave {game.Round}",()=>{
             game.EnterRound();
             ResetField();
             if(lesson>=0) lesson=1;
-        },true);
+        },true,!game.EventPending);
     }
     void Camp()
     {
-        Window($"Bell {game.Round} rings",865,506);
+        Window($"Bell {game.Round} rings",920,game.TrainingCamp?646:506);
         Celebration();
         float bounce=reducedMotion?0:Math.Abs(S(sceneTime*10))*Math.Max(0,1-sceneTime)*21;
-        Sprite("logo",720,315-bounce,92);
+        Sprite("logo",720,(game.TrainingCamp?262:315)-bounce,92);
+        if(game.TrainingCamp)
+        {
+            Label(game.Reward,720,322,22,Gold);
+            Label(game.Find,720,355,21,Blue,false,810);
+            Label(game.ChapterLine,720,396,22,Cream,false,839);
+            Label($"Level {game.Level+1}   •   Choose a permanent gift for this run",720,460,24,Mint);
+            foreach(var gift in Enum.GetValues<Gift>())
+            {
+                int x=444+276*(int)gift;
+                Button(x,540,245,60,gift.ToString(),()=>{game.Continue(gift);ResetField();Sound(856);},false,true,20);
+                Label(gift switch { Gift.Vigor=>"+6 max HP",Gift.Precision=>"+1 to attack rolls",_=>"+1 spell DC and damage" },x,597,20,Gold);
+                Label($"Taken {game.Training(gift)} times",x,632,18,Pale);
+            }
+            return;
+        }
         Label(game.Reward,720,378,24,Gold);
         Label(game.Find,720,418,22,Blue,false,792);
-        Label(game.Round%3==0?$"Level {game.Level+1} at the next crossing   •   {game.Hp} / {game.MaxHp} HP":
-            $"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,458,22,Mint);
-        string tip = game.Round switch {
-            1 => "A bell tolls across the water. The ferryman lights a lantern.",
-            3 => "The Ember Mage joins the crossing. Choose her on your next run.",
-            5 => "Mira flashes her lantern twice. The water has reached the deck.",
-            8 => "You can see the chain wheel now. Two bells remain.",
-            9 => "The ninth bell falls silent. Mira ties the lantern to the mast.",
-            _ => "Spend your runes at a forge or seek out the trader for supplies."
-        };
-        Label(tip,720,502,22,Pale);
+        Label($"HP {game.Hp} / {game.MaxHp}    •    Chimes {game.Chimes}    •    Tonics {game.Tonics}",720,458,22,Mint);
+        Label(game.ChapterLine,720,502,22,Pale,false,832);
         Button(720,586,321,60,"Next crossing",()=>{game.Continue();ResetField();},true);
     }
     void HeroButtons(float y)
@@ -117,11 +139,16 @@ public partial class Battle
             Maneuver(Tactic.Dodge,615,"Foes roll at disadvantage");
             Maneuver(Tactic.Dash,825,$"Move {game.Speed*5} ft farther");
             Maneuver(Tactic.Disengage,1035,"Avoid opportunity attacks");
-            Rule(720,323,827,Brass);
+            Button(506,348,346,47,game.Talent,()=>{game.UseTalent();Back();Sound(740);},false,game.CanTalent,19);
+            Button(934,348,346,47,$"Drink tonic ({game.Tonics})",()=>{game.Drink();Back();Sound(646);},false,game.CanDrink,19);
+            Label(!game.TalentReady?"Used this battle":game.Mage?"Bonus • Restore a slot once per battle":
+                $"Bonus • Heal 1d10 + {game.Level} once per battle",506,395,18,Blue);
+            Label("Bonus • Heal 12 and clear conditions",934,395,18,Blue);
+            Rule(720,418,827,Brass);
             int row=0;
             foreach(var line in game.Log)
             {
-                Text(line,313,357+row*34,21,row%2==0?Cream:Pale,false,false,817);
+                Text(line,313,438+row*26,19,row%2==0?Cream:Pale,false,false,817);
                 row++;
             }
             Button(720,707,192,54,"Back",Back,true);
@@ -165,14 +192,15 @@ public partial class Battle
                 Text(item?.Name ?? (i==0 ? game.Mage?"Staff":"Longsword" : game.Mage?"Arcane ward":"Chain mail"),480,y-17,23,Cream,true);
                 Text(item?.Effect ?? (i==0?$"Strike • {SkillDice(0)}":$"Base AC {(game.Mage?15:16)}"),480,y+17,21,Pale);
             }
-            Label("Two Ash pieces: +1 damage.    Two Oak pieces: +1 AC.",720,330,21,Gold);
-            if(game.Matching) Label($"{game.Equipped[0]?.Set} set bonus active!",720,357,20,Mint);
+            Label("Pairs: Ash +1 damage   •   Oak +1 AC   •   Star +2 spell DC   •   Tide +5 HP on victory",720,330,20,Gold);
+            Label((game.Matching?$"{game.Equipped[0]?.Set} set active   •   ":"")+$"Tonics {game.Tonics}/3    •    Chimes {game.Chimes}",720,357,20,Mint);
             bool choose=game.CanEquip;
             for(int i=0;i<game.Dice.Count;i++)
             {
                 var die=game.Dice[i];
-                float x=720+(i-(game.Dice.Count-1)*.5f)*182;
-                Button(x,408,168,48,$"{die} die",()=>game.EquipDie(die),die==game.EquippedDie,choose,18);
+                float width=Math.Min(182,810/game.Dice.Count);
+                float x=720+(i-(game.Dice.Count-1)*.5f)*width;
+                Button(x,408,width-9,48,$"{die} die",()=>game.EquipDie(die),die==game.EquippedDie,choose,18);
             }
             Label($"{game.EquippedDie}: {Run.Perk(game.EquippedDie)}",720,462,22,Mint);
             Label(choose?"Choose a die before initiative. All faces have equal odds.":"Die locked for this encounter.",720,493,19,Pale);
@@ -183,7 +211,8 @@ public partial class Battle
                 Label($"{game.Mod(stat):+0;−0;+0}   Save {game.SaveBonus(stat):+0;−0;+0}",x,562,18,Cream);
             }
             Label($"Strike +{game.AttackBonus(0)} vs AC   •   Bolt +{game.AttackBonus(3)} vs AC   •   {game.MaxSlots} spell slot{(game.Mage?"s":"")} per battle",720,610,21,Mint);
-            Label(BattleActive?Forecast(game.Sky):"Level up after bells 3, 6 and 9. Forge runes into stronger cards.",720,646,20,Pale);
+            Label(BattleActive?Forecast(game.Sky):"Choose a gift every three bells. Forge runes into stronger cards.",720,646,20,Pale);
+            Label($"Vigor {game.Training(Gift.Vigor)}   •   Precision {game.Training(Gift.Precision)}   •   Sorcery {game.Training(Gift.Sorcery)}",720,675,18,Gold);
             Button(720,724,200,54,"Back",Back,true);
         }
         if(sheet==Sheet.Guide)
@@ -191,7 +220,7 @@ public partial class Battle
             Window("How to play",1050,744);
             (string title,string note)[] tips=[
                 ("The crossing","Walk to a landmark and interact. M shows routes. Move at most one lane per bell."),
-                ("Travel","Trader: buy gear. Forge: improve skills. Other crossings offer risks or rewards."),
+                ("Side trails","Follow the gold bell for a chime. Six chimes change the ending in Chapter II."),
                 ("Initiative","Everyone rolls d20 + DEX once. Highest acts first. You win ties."),
                 ("Each turn","Move up to 30 ft in 5 ft steps. Use one action (A) and one bonus (B), then End turn."),
                 ("Attack","Strike or Bolt: d20 + ability + proficiency vs Armor Class. A tie hits. A 1 misses."),
@@ -201,7 +230,7 @@ public partial class Battle
                 ("Two dice","Advantage takes the higher d20. Disadvantage takes the lower. They cancel."),
                 ("Position","An adjacent foe gives Bolt disadvantage. Red diamonds warn of a risky retreat."),
                 ("Reaction","Leaving melee reach provokes a free strike. Disengage prevents this for the turn."),
-                ("Tactics",$"{KeyName(13)} opens the combat log, Feint, Dodge, Dash and Disengage after initiative."),
+                ("Tactics",$"{KeyName(13)} opens the log, maneuvers, your class ability and tonics from the trader or forge."),
                 ("Death saves","At 0 HP, roll 10+ three times to rise. Three failures end the run. A 1 fails twice."),
                 ("Progression","Clear bell 3 to unlock the Mage. Open your portrait for ability scores and relics.")
             ];
@@ -211,29 +240,60 @@ public partial class Battle
                 Text(tips[i].title,252,y,21,Gold);
                 Text(tips[i].note,428,y,21,Cream,false,false,755);
             }
-            Button(720,707,192,54,"Back",Back,true);
+            Button(570,707,220,54,"Back",Back,true);
+            Button(870,707,242,54,"Bestiary",()=>sheet=Sheet.Bestiary);
+        }
+        if(sheet==Sheet.Bestiary)
+        {
+            Window("A ferryman’s bestiary",1168,750);
+            (string sprite,string name,string hint)[] entries=[
+                ("goblin","Goblin","AC 15. Feint before you strike."),
+                ("slime","Violet Slime","AC 10. Its bite can poison you."),
+                ("bat","Cave Bat","Daze halves your speed. Carry a tonic."),
+                ("skull","Skeleton","Close in to catch it as it retreats."),
+                ("loot","Loot Goblin","Its purse holds 5 to 80 extra gold."),
+                ("king","Dusk King","Below half health, it hits harder."),
+                ("thorn","Briar Imp","Drains up to 4 HP on a hit. Guard first."),
+                ("seer","Glass Seer","Has advantage beyond 15 feet. Move in."),
+                ("guard","Bell Guard","AC falls from 18 to 14 after taking damage."),
+                ("moth","River Moth","Moves 25 feet and can daze you."),
+                ("keeper","The Tollkeeper","Reaches 15 feet. Beware its final fury.")
+            ];
+            for(int i=0;i<entries.Length;i++)
+            {
+                var (sprite,name,hint)=entries[i];
+                int x=i<6?221:767,y=178+i%6*83;
+                Actor(sprite,V(x,y+31),size:73);
+                Text(name,x+53,y-13,20,Gold,true);
+                Text(hint,x+53,y+15,20,Cream,false,false,417);
+            }
+            Label("Named guardians share their kin’s traits.",956,594,20,Mint);
+            Rule(720,651,966,Brass);
+            Button(720,708,230,52,"Back",Back,true);
         }
     }
     void RouteChart()
     {
-        Window("Road to the ferry",1368,738);
+        Window(game.Below?"The Drowned City":"Road to the ferry",1368,738);
         Label("Each column is a bell. Follow your lane or move one lane over. Gold marks your journey.",720,163,21,Pale);
-        for(int wave=1;wave<10;wave++)
+        int first=game.Below?11:1,last=game.Below?Run.LastRound:Run.FerryRound;
+        int X(int wave)=>game.Below?260+230*(wave-first):150+(wave-1)*126;
+        for(int wave=first;wave<last;wave++)
         for(int lane=0;lane<3;lane++)
         for(int next=Math.Max(lane-1,0);next<=Math.Min(2,lane+1);next++)
         {
             bool past=game.Lane(wave)==lane && game.Lane(wave+1)==next;
             bool possible=game.Lane(wave)==lane && wave==game.Round-1;
-            Line(150+(wave-1)*126,278+lane*133,150+wave*126,278+next*133,past?Gold:possible?Mint:"50445d",past?4:2);
+            Line(X(wave),278+lane*133,X(wave+1),278+next*133,past?Gold:possible?Mint:"50445d",past?4:2);
             if((past || possible) && !reducedMotion)
             {
                 float t=(float)((clock*.84+wave*.25)%1);
-                Diamond(150+(wave-1+t)*126,278+Mathf.Lerp(lane,next,t)*133,5,Cream);
+                Diamond(Mathf.Lerp(X(wave),X(wave+1),t),278+Mathf.Lerp(lane,next,t)*133,5,Cream);
             }
         }
-        for(int wave=1;wave<=10;wave++)
+        for(int wave=first;wave<=last;wave++)
         {
-            int x=150+(wave-1)*126;
+            int x=X(wave);
             Label($"{wave:00}",x,205,20,wave==game.Round?Gold:Pale,true);
             for(int lane=0;lane<3;lane++)
             {
@@ -242,12 +302,12 @@ public partial class Battle
                 bool here=wave==game.Round && game.Accessible(lane);
                 bool taken=game.Lane(wave)==lane;
                 Panel(x-47,y-48,94,96,taken?"47343b":here?"1d3f45":Ink,taken?Gold:here?Mint:Rim);
-                Prop(4+(int)route.Stop,x,y+1,48);
+                Prop(LandmarkArt(route.Stop),x,y+1,48);
                 Label(route.Stop.ToString(),x,y+11,16,StopColors[(int)route.Stop]);
                 Label(route.Weather.ToString(),x,y+31,15,Pale);
             }
         }
-        Label("Top row: left trail     •     Middle: center trail     •     Bottom: right trail",720,636,21,Mint);
+        Label($"Listen for lost chimes on side paths. Collect {Run.Choir} to change the city's fate.    •    Found {game.Chimes}",720,636,21,Mint);
         Button(720,702,210,52,"Back",Back,true);
     }
 }

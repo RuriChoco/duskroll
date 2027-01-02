@@ -22,8 +22,9 @@ public partial class Battle
     bool backView;
     float moving, noticeTime;
     string notice="";
-    static readonly string[] Creatures=["knight","mage","goblin","skull","slime","bat","loot","king"];
-    static readonly string[] StopColors=[Gold,"ff9c71",Mint,"ffe083",Red];
+    static readonly string[] Creatures=["knight","mage","goblin","skull","slime","bat","loot","king","thorn","seer","guard","moth","keeper"];
+    static readonly string[] StopColors=[Gold,"ff9c71",Mint,"ffe083",Red,"a7f48c","ffb26a","daafff"];
+    static int LandmarkArt(Stop stop) => (int)stop+(stop>=Stop.Garden?7:4);
     bool Exploring => game.Phase is Phase.Travel or Phase.Visit;
     static Vector2 Point(Cell p) => V(p.X,p.Y);
     float CamX => Mathf.Clamp(follow.X,10,20);
@@ -142,6 +143,7 @@ public partial class Battle
         if(direction>=0) path.Clear();
         if(direction<0 && path.Count==0) return;
         Cell to=direction>=0 ? game.Hero+Cell.Directions[direction] : path.Dequeue();
+        int before=game.Chimes;
         if(game.Move(to))
         {
             stepFrom=pos;
@@ -149,6 +151,12 @@ public partial class Battle
             stepTime=0;
             moving=.22f;
             noticeTime=0;
+            if(before<game.Chimes)
+            {
+                Sound(1080);
+                Notice($"Lost chime {game.Chimes}   •   +6 gold"+(game.Chimes%3==0?"   •   +1 rune":""));
+            }
+            if(!Exploring && game.Pickup.Length>0) { Sound(910);Notice(game.Pickup); }
             backView=to.Y<pos.Y;
             if(to.X!=pos.X) facing=Math.Sign(to.X-pos.X);
         }
@@ -163,6 +171,8 @@ public partial class Battle
     }
     void Ground(int kind,int variation,float x,float y,float w,float h)
     {
+        if(game.Land!=Region.Vale && kind is 0 or 1 or 3)
+            kind=3+2*(int)game.Land+(kind==0?0:1);
         DrawTextureRectRegion(art["terrain"],new(x-w/2,y-h/2,w,h),new(variation*32,kind*32,32,32));
     }
     void Prop(int index,float x,float bottom,float size)
@@ -182,7 +192,7 @@ public partial class Battle
         float bounce=walk?step*(Exploring?6:10):1+breath;
         float lean=walk?.115f:.017f*breath;
         float stretch=walk?.08f*(step-.5f):.018f*breath;
-        if(name=="bat")
+        if(name is "bat" or "moth")
         {
             bounce=13+6*S(clock*5);
             frame=8+(int)(clock*18)%8;
@@ -213,7 +223,7 @@ public partial class Battle
             var tile=map.At(c);
             int kind=tile switch { Tile.Trail=>1, Tile.Bridge or Tile.River=>2,_=>0 };
             Ground(kind,v,p.X,p.Y,72,56);
-            if(tile==Tile.Grass && v<3) Prop(10,p.X,p.Y+22,68);
+            if(tile==Tile.Grass && v<3) Prop(game.Below?20:10,p.X,p.Y+22,68);
             if(tile==Tile.Trail)
             {
                 for(int i=0;i<4;i++)
@@ -223,7 +233,9 @@ public partial class Battle
                     {
                         float xx=i%2==0? j*10-29 : (i==1?31:-38);
                         float yy=i%2!=0? j*8-27 : (i==2?22:-30);
-                        Box(p.X+xx,p.Y+yy,9,5+(j+v)%5,"568654");
+                        string edge=game.Land switch { Region.Deep=>"36758b",Region.Glacier=>"85afc7",
+                            Region.Orchard=>"af503b",_=>"568654" };
+                        Box(p.X+xx,p.Y+yy,9,5+(j+v)%5,edge);
                     }
                 }
             }
@@ -242,7 +254,7 @@ public partial class Battle
                 int v=Variant(x,y);
                 if(map.At(c)==Tile.Tree)
                 {
-                    var tree=game.Round%3==0 && v<4 || v==7 ? 2 : v%2;
+                    var tree=v==7?2:v%2;
                     bool behind=walker.Y<y && y-walker.Y<2.3f && Math.Abs(walker.X-x)<1.15f;
                     Tree(tree,p+V(v-4,28),113+v*4,x*.73f+y*.5f,behind);
                 }
@@ -256,8 +268,8 @@ public partial class Battle
                     if(route.Stop==Stop.Shrine) Embers(p-V(0,69),10,Mint);
                     if(walker.Y<y && y-walker.Y<2 && Math.Abs(walker.X-x)<1)
                         DrawTextureRectRegion(art["props"],new(p.X-61,p.Y-100,122,122),
-                            new((4+(int)route.Stop)*64,0,64,64),new Color(1,1,1,.45f));
-                    else Prop(4+(int)route.Stop,p.X,p.Y+22,122);
+                            new(LandmarkArt(route.Stop)*64,0,64,64),new Color(1,1,1,.45f));
+                    else Prop(LandmarkArt(route.Stop),p.X,p.Y+22,122);
                 }
             }
             if(!drawn && y>=walker.Y)
@@ -268,7 +280,19 @@ public partial class Battle
                 drawn=true;
             }
         }
-        Motes(Weather.Sunny);
+        if(!game.ChimeTaken)
+        {
+            var p=World(Point(map.Chime));
+            float x=p.X,y=p.Y-20+(reducedMotion?0:S(clock*3)*4);
+            Dot(x,y,33,"fcd56840");Dot(x,y,23,"432843cc");
+            DrawArc(V(x,y),24,0,Mathf.Tau,24,C(Gold),2);
+            Dot(x,y-12,4,Gold);Dot(x,y,10,"f79838");
+            DrawColoredPolygon([V(x-9,y-1),V(x+9,y-1),V(x+14,y+8),V(x-14,y+8)],C(Gold));
+            Box(x-5,y-6,3,9,Cream);Dot(x,y+12,3,Gold);
+            Embers(V(x,y),6,Gold);
+            Hot(x-28,y-28,56,56,()=>WalkTo(map.Chime));
+        }
+        Motes(game.Land==Region.Glacier?Weather.Frost:Weather.Sunny);
     }
     void Arena()
     {
@@ -307,7 +331,7 @@ public partial class Battle
             var p=Grid(V(x-3,y-2));
             if(y<=1 || y>=8 || x<2 || x>=15)
                 Tree(v==7?2:v%2,p+V(0,48),141+v*3,x*.72f+y*.4f);
-            else if(v%2==0) Prop(10,p.X,p.Y+35,83);
+            else if(v%2==0) Prop(game.Below?20:10,p.X,p.Y+35,83);
         }
         foreach(int x in new[]{139,1301}) foreach(int y in new[]{275,557})
         {
@@ -333,6 +357,20 @@ public partial class Battle
                 if(nearby && risky.Contains(c)) Diamond(p.X,p.Y,6,Red);
             }
             if(game.Rocks.Contains(c)) Prop(3,p.X,p.Y+20,90);
+            if(c==game.Sigil)
+            {
+                string hue=game.HealingSigil?Mint:"edb2ff";
+                float t=reducedMotion?0:(float)clock;
+                Dot(p.X,p.Y,23,"10162bbd");
+                DrawArc(p,23,0,Mathf.Tau,32,C(hue),2);
+                for(int j=0;j<4;j++)
+                {
+                    var star=p+V(24,0).Rotated(t+j*Mathf.Pi/2);
+                    Diamond(star.X,star.Y,4,Cream);
+                }
+                if(game.HealingSigil) { Box(p.X-4,p.Y-12,8,24,hue);Box(p.X-12,p.Y-4,24,8,hue); }
+                else Diamond(p.X,p.Y,12,hue);
+            }
         }
         if(game.Sky!=Weather.Sunny) Box(0,0,1440,810,game.Sky==Weather.Frost?"a2eaff25":"10193643");
         Motes(game.Sky);
@@ -371,9 +409,10 @@ public partial class Battle
                 bool walking=start!=p && advance<1;
                 if(hurt || animating && replying && attackers.Contains(f)) FoeMotion(f,move+V(0,25),hurt);
                 else Actor(f.Sprite,move+V(0,25),walking,false,f.Place.X>game.Hero.X?-1:1,
-                    f.Sprite=="king"?105:82,advance*2);
+                    f.Sprite is "king" or "keeper" || i==1 && game.Round%3==0?105:82,advance*2);
                 if(!f.Alive) continue;
                 p=move;
+                if(f.Enraged) Embers(p,14,Red);
                 Box(p.X-37,p.Y+16,74,18,"19142b");
                 Box(p.X-36,p.Y+17,72f*f.Hp/f.MaxHp,16,"a12d4a");
                 Label($"{f.Hp} HP",p.X,p.Y+25,16);

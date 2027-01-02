@@ -7,7 +7,7 @@ namespace Duskroll;
 public enum Phase { Travel, Visit, Roll, Play, Reply, Camp, Won, Lost }
 public enum Weather { Sunny, Rain, Frost, Storm }
 public enum Rank { Normal, Lesser, Warden, Elite, Ancient }
-public enum Relic { Vale, Blood, Frost, Cursed }
+public enum Relic { Vale, Blood, Frost, Cursed, Gale, Dawn }
 public record Gear(string Set, int Slot, int Level)
 {
     public string Name => $"{Set} {(Slot == 0 ? "Blade" : "Mail")}  Lv. {Level}";
@@ -17,12 +17,12 @@ public record Gear(string Set, int Slot, int Level)
 public partial class Run
 {
     readonly Random rng;
-    public const int LastRound = 10;
+    public const int FerryRound=10, LastRound=15;
     public readonly bool Mage;
     public Phase Phase { get; private set; }
     public Weather Sky { get; private set; }
     public int Round { get; private set; }
-    public int MaxHp => (Mage ? 30 : 40)+(Level-3)*(Mage?6:8);
+    public int MaxHp => (Mage ? 30 : 40)+(Level-3)*(Mage?6:8)+6*Training(Gift.Vigor);
     public int Hp { get; private set; }
     public int Gold { get; private set; } = 35;
     public int Luck { get; private set; }
@@ -34,6 +34,8 @@ public partial class Run
         Relic.Blood=>"+2 damage at half HP or less",
         Relic.Frost=>"+1 AC",
         Relic.Cursed=>"+3 damage, −2 AC",
+        Relic.Gale=>"+10 feet of movement",
+        Relic.Dawn=>"+3 initiative and +1 to saving throws",
         _=>"Fair d20"
     };
     public bool CanEquip => Phase==Phase.Travel || Phase==Phase.Roll && Hp>0;
@@ -49,7 +51,7 @@ public partial class Run
     public Crossroads Chart(int wave) => maps[wave-1];
     public int Lane(int wave) => lanes[wave-1];
     public bool Accessible(int lane) => lane is >=0 and <3 &&
-        (Round==1 || Math.Abs(lanes[Round-2]-lane)<=1);
+        (Round==1 || Round==FerryRound+1 || Math.Abs(lanes[Round-2]-lane)<=1);
     public Route? Choice { get; private set; }
     public Cell Hero { get; private set; }
     public const int Columns=11, Rows=6;
@@ -84,13 +86,16 @@ public partial class Run
         Hp+=MaxHp-previous;
         Phase=Phase.Travel;
         Choice=null;
+        ChimeTaken=EventResolved=false;
+        Ward=Foresight=false;
+        Status=Affliction.None;
         Message="Choose a crossing";
         Foes=[];
         Hero=Crossroads.Spawn;
         for(int i=0;i<2;i++)
         {
             int level=Math.Min(3,1+(Round-1)/4+rng.Next(2));
-            Offers[i]=new(rng.Next(2)==0?"Ash":"Oak",i,level);
+            Offers[i]=new(Sets[rng.Next(Sets.Length)],i,level);
             Prices[i]=9+level*7+rng.Next(6);
         }
         PotionSold=false;
@@ -106,7 +111,17 @@ public partial class Run
     public bool Move(Cell destination)
     {
         if(Math.Abs((long)destination.X-Hero.X)+Math.Abs((long)destination.Y-Hero.Y)!=1) return false;
-        if(Phase==Phase.Travel && Map.Walkable(destination)) Hero=destination;
+        if(Phase==Phase.Travel && Map.Walkable(destination))
+        {
+            Hero=destination;
+            if(Hero==Map.Chime && !ChimeTaken)
+            {
+                ChimeTaken=true;
+                Chimes++;
+                Gold+=6;
+                if(Chimes%3==0) Runes++;
+            }
+        }
         else if(Phase==Phase.Play && Steps>0 && Open(destination))
         {
             Opportunity="";
@@ -119,6 +134,7 @@ public partial class Run
             }
             Hero=destination;
             Steps--;
+            CollectSigil();
         }
         else return false;
         return true;
@@ -149,7 +165,7 @@ public partial class Run
     }
     public void EnterRound()
     {
-        if(Phase!=Phase.Visit) return;
+        if(Phase!=Phase.Visit || EventPending) return;
         Phase=Phase.Roll;
         Hero=new(3,3);
         Rocks.Clear();
@@ -165,17 +181,18 @@ public partial class Run
         };
         Foes=Round==1 ? [Monster(0),Monster(1),Monster(2)] :
             [Monster(rng.Next(4)),Monster(rng.Next(4)),Monster(rng.Next(4))];
-        if(Round==LastRound)
+        PopulateRegion();
+        if(Round==FerryRound)
             Foes[1]=Boss(rng.Next(100)) switch {
                 Rank.Ancient => new("Ancient King","king",74,9),
                 Rank.Elite => new("Elite King","king",61,8),
                 Rank.Warden => new("Dusk King","king",48,7),
                 Rank.Lesser => new("Frail King","king",34,6),
-                _ => Foes[1]
+                _ => new("Exiled King","king",37,7)
             };
         if(rng.Next(1000)<5) Foes[2]=new("Loot Goblin","loot",rng.Next(6,14)+n,4+n/4);
         if(Choice!.Stop==Stop.Ruins) Foes[0]=new("Gatekeeper","king",15+2*n,5+n/4);
-        Foes[0].Place=new(5,1); Foes[1].Place=new(7,3); Foes[2].Place=new(5,4);
+        PlaceEncounter();
         ResetTurns();
     }
     void Clear()
@@ -187,7 +204,7 @@ public partial class Run
         Luck=D20()+Mod(Ability.Cha);
         Find=$"Luck {Luck}";
         var pool=Enum.GetValues<Relic>().Where(d=>!dice.Contains(d)).ToArray();
-        if(pool.Length>0 && (Luck>=16 || Round is 1 or 4 or 7))
+        if(pool.Length>0 && (Luck>=16 || Round is 1 or 4 or 7 or 11 or 13))
         {
             var die=pool[rng.Next(pool.Length)];
             dice.Add(die);
@@ -197,8 +214,8 @@ public partial class Run
         else if(Luck>=10) { Gold+=10;Find+=" • Found 10 extra gold"; }
         else Find+=" • No hidden loot";
         Reward=$"+{gold} gold    •    +1 rune"+(loot>0?$"    •    Goblin stash: +{loot} gold":"");
-        Phase=Round==LastRound?Phase.Won:Phase.Camp;
-        Hp=Math.Min(MaxHp,Hp+5);
+        Phase=Round is FerryRound or LastRound?Phase.Won:Phase.Camp;
+        Hp=Math.Min(MaxHp,Hp+5+(HasSet("Tide")?5:0));
         Status=Affliction.None;
     }
     public void Buy(int slot)
@@ -229,8 +246,14 @@ public partial class Run
         }
         else Message="Craft failed. The rune crumbled.";
     }
-    public void Continue()
+    public void Continue(Gift gift=Gift.Vigor)
     {
-        if(Phase==Phase.Camp) Travel();
+        if(Phase!=Phase.Camp || !Enum.IsDefined(gift)) return;
+        if(TrainingCamp)
+        {
+            gifts[(int)gift]++;
+            if(gift==Gift.Vigor) Hp+=6;
+        }
+        Travel();
     }
 }

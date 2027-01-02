@@ -115,6 +115,13 @@ public partial class Battle
             }
             while(walker!=Point(game.Hero)) await Frame();
             if(game.Hero!=Crossroads.Spawn) throw new Exception("Keyboard movement");
+            var chime=World(Point(game.Map.Chime));
+            await Click(chime.X,chime.Y-20);
+            while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
+            if(!game.ChimeTaken || game.Chimes!=1) throw new Exception("Side trail chime");
+            WalkTo(Crossroads.Spawn);
+            while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
+            await Show(.4);
             int forge=Array.FindIndex(game.Map.Routes,r=>r.Stop==Stop.Forge);
             var place=World(Point(game.Map.Routes[forge].Place));
             await Click(place.X,place.Y);
@@ -272,6 +279,10 @@ public partial class Battle
             await Press(Key.Escape);
             await Press(Key.H);
             Capture("guide");
+            await Click(870,707);
+            if(sheet!=Sheet.Bestiary) throw new Exception("Bestiary");
+            Capture("bestiary");
+            await Pad(JoyButton.B);
             await Press(Key.Escape);
             await Pad(JoyButton.Start);
             if(sheet!=Sheet.Pause) throw new Exception("Controller pause");
@@ -287,11 +298,43 @@ public partial class Battle
                 await Press(Key.Enter);
                 await Press(Key.Enter);
                 if(lesson!=-1) throw new Exception("Tutorial preference");
-                for(int step=0;step<800 && stage==Stage.Playing;step++)
+                await Hover(0,0);
+                for(int step=0;step<1200;step++)
                 {
-                    if(game.Phase==Phase.Camp) await Press(Key.Enter);
+                    if(stage==Stage.Epilogue)
+                    {
+                        if(game.Below) break;
+                        Capture("ending");
+                        await Show(.65);
+                        await Click(916,691);
+                        if(!game.Below || game.Round!=11) throw new Exception("Chapter II transition");
+                    }
+                    if(game.Phase==Phase.Camp)
+                    {
+                        if(game.TrainingCamp)
+                        {
+                            Capture("gifts");
+                            if(game.Round==3) await Show(.95);
+                        }
+                        await Press(Key.Enter);
+                    }
                     if(game.Phase==Phase.Travel)
                     {
+                        if(game.Round is 4 or 7 or 11)
+                        {
+                            await Show(.85);
+                            Capture(game.Land.ToString());
+                            if(game.Below)
+                            {
+                                if(music.Stream!=depths) throw new Exception("City music");
+                                await Press(Key.M);
+                                Capture("city-routes");
+                                await Press(Key.Escape);
+                            }
+                        }
+                        if(game.Chimes<Run.Choir)
+                            foreach(var cell in game.Map.Path(game.Hero,game.Map.Chime))
+                                if(!game.Move(cell)) throw new Exception("Chime path");
                         var options=game.Map.Routes.Where((_,i)=>game.Accessible(i)).ToArray();
                         var wanted=game.Round%2==1 ? Stop.Forge : Stop.Trader;
                         var route=options.FirstOrDefault(r=>r.Stop==Stop.Shrine && game.Hp<game.MaxHp-20)
@@ -309,7 +352,18 @@ public partial class Battle
                         }
                         if(route.Stop==Stop.Forge)
                             for(int n=game.Runes;n>0;n--) await Click(962,336);
+                        if(route.Stop is Stop.Oracle or Stop.Beacon or Stop.Garden)
+                        {
+                            Capture("event");
+                            await Click(548,493);
+                            if(!game.EventResolved) throw new Exception("Landmark decision");
+                        }
                         await Click(720,673);
+                        if(game.Round is 3 or 6 or 9 or 12 or 15)
+                        {
+                            await Show(.54);
+                            Capture($"boss{game.Round}");
+                        }
                     }
                     if(game.Phase==Phase.Roll) game.Roll();
                     while(game.Phase==Phase.Reply)
@@ -317,7 +371,7 @@ public partial class Battle
                         StartMotion(true);
                         AdvanceMotion(1);
                     }
-                    if(game.Phase==Phase.Roll) continue;
+                    if(game.Phase is Phase.Roll or Phase.Camp or Phase.Won) continue;
                     if(game.Phase!=Phase.Play) throw new Exception($"Round {game.Round}: {game.Phase}");
                     var closest=game.Foes.Where(f=>f.Alive).MinBy(f=>f.Place.Distance(game.Hero)*1000+f.Hp)!;
                     int index=Array.IndexOf(game.Foes,closest);
@@ -329,17 +383,26 @@ public partial class Battle
                         if(!game.Move(next)) break;
                     }
                     walker=Point(game.Hero);
-                    if(game.CanPlay(2)) Cast(2);
+                    if(game.CanTalent && game.Hp<=game.MaxHp-9)
+                    {
+                        await Press(Key.Space);
+                        await Click(506,348);
+                        if(game.TalentReady) throw new Exception("Second Wind");
+                    }
+                    else if(game.CanPlay(2)) Cast(2);
                     else if(!game.CanPlay(0)) End();
                     else if(fire) Cast(1);
                     else if(game.InRange(0,index)) Cast(0,index);
                     else if(game.CanPlay(3) && game.InRange(3,index)) Cast(3,index);
                     else End();
-                    while(animating) AdvanceMotion(1);
+                    if(game.Round==15 && game.Turn<=2) await Resolve();
+                    else while(animating) AdvanceMotion(1);
                     await Frame();
                 }
-                if(stage!=Stage.Epilogue || !unlocked) throw new Exception("Ending or unlock");
-                Capture("ending");
+                if(stage!=Stage.Epilogue || !unlocked || game.Round!=15 || !game.Restored)
+                    throw new Exception("Choir ending or unlock");
+                Capture("finale");
+                await Show(1.25);
                 await Press(Key.Enter);
                 await Press(Key.Enter);
                 await Click(870,597);
@@ -357,6 +420,12 @@ public partial class Battle
                 Capture("mage");
                 await Resolve();
                 if(game.Slots!=1 || game.ActionReady) throw new Exception("Mage spell");
+                if(game.Phase==Phase.Play)
+                {
+                    await Press(Key.Space);
+                    await Click(506,348);
+                    if(game.Slots!=2 || game.TalentReady) throw new Exception("Rekindle");
+                }
                 // Exercise the death-save die and the loss screen without changing the player's profile.
                 Start(true);
                 var first=game.Map.Routes[1].Place;
@@ -384,7 +453,7 @@ public partial class Battle
                 }
                 if(game.Phase!=Phase.Lost || game.Failures<3) throw new Exception("Death saves");
                 await Frame();
-                GD.Print("Ten bells and Mage unlock passed");
+                GD.Print("Fifteen bells, choir ending and Mage unlock passed");
             }
             GD.Print("Expedition smoke test passed");
             audio.Stop();music.Stop();bell.Stop();

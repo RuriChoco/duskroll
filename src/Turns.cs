@@ -14,16 +14,24 @@ public class Foe(string name,string sprite,int hp,int attack)
     public string Sprite { get; }=sprite;
     public int MaxHp { get; }=hp;
     public int Hp { get; private set; }=hp;
-    public int Attack { get; }=attack;
-    public int Dex => Sprite switch { "slime"=>-2,"bat" or "loot"=>3,"king"=>1,_=>2 };
-    public int AC => Sprite switch { "slime"=>10,"bat"=>12,"goblin"=>15,"king"=>16,_=>13 };
-    public int Sides => Sprite switch { "king"=>10,"bat"=>4,_=>6 };
+    public int Attack => attack+(Enraged?2:0);
+    public bool Enraged => Sprite is "king" or "keeper" && Hp*2<=MaxHp;
+    public int Dex => Sprite switch { "slime"=>-2,"bat" or "loot" or "moth"=>3,"king" or "guard"=>1,_=>2 };
+    public int AC => Sprite switch { "slime"=>10,"bat" or "seer"=>12,"goblin"=>15,"king" or "keeper"=>16,
+        "guard"=>Hp==MaxHp?18:14,_=>13 };
+    public int Sides => Sprite switch { "king" or "keeper"=>10,"bat"=>4,"guard"=>8,_=>6 };
     public int Bonus => Attack-2;
     public int Initiative { get; internal set; }
     public bool Reaction { get; internal set; }=true;
     public Cell Place { get; internal set; }
-    public int Melee => Sprite=="king"?2:1;
-    public int Reach => Sprite=="skull"?4:Melee;
+    public int Melee => Sprite is "king" or "guard" or "keeper"?2:1;
+    public int Reach => Sprite switch { "skull"=>4,"seer"=>6,"keeper"=>3,_=>Melee };
+    public string Trait => Sprite switch {
+        "thorn"=>"Drains up to 4 HP","seer"=>"Advantage beyond 15 ft","guard"=>"AC 18 until hurt",
+        "moth"=>"Fast • Daze","keeper" or "king"=>Enraged?"Enraged +2":"Enrages at half HP",
+        "skull"=>"Retreats • Hex","bat"=>"Daze","loot"=>"Bonus gold",_=>"Poison"
+    };
+    public void Drain(int hp) => Hp=Math.Min(MaxHp,Hp+Math.Min(4,hp));
     public bool Alive => Hp>0;
     public void Hurt(int damage) => Hp=Math.Max(0,Hp-damage);
 }
@@ -36,25 +44,26 @@ public partial class Run
     public int Score(Ability a) => (Mage?mage:knight)[(int)a]+
         (Level>=4 && a==(Mage?Ability.Int:Ability.Str)?2:0);
     public int Mod(Ability a) => (Score(a)-10)>>1;
-    public int SaveBonus(Ability a) => Mod(a)+
+    public int SaveBonus(Ability a) => Mod(a)+(EquippedDie==Relic.Dawn?1:0)+
         ((Mage?a is Ability.Int or Ability.Wis:a is Ability.Str or Ability.Con)?Proficiency:0);
     public int AC => (Mage?13+Mod(Ability.Dex):16)+(Equipped[1]?.Level??0)
         +(Matching && Equipped[0]?.Set=="Oak"?1:0)+(EquippedDie switch {
             Relic.Frost=>1,Relic.Cursed=>-2,_=>0 })-(Status==Affliction.Hexed?2:0);
-    public int AttackBonus(int card) => Proficiency+
+    public int AttackBonus(int card) => Proficiency+Training(Gift.Precision)+
         (card==0?Mod(Ability.Str)+(Equipped[0]?.Level??0):Mod(Ability.Int));
     public string AttackBreakdown(int card)
     {
         var a=card==0?Ability.Str:Ability.Int;
         string gear=card==0 && Equipped[0] is Gear item?$" +{item.Level} blade":"";
-        return $"{a.ToString().ToUpperInvariant()} {Mod(a):+0;−0;+0} +{Proficiency} prof{gear}";
+        return $"{a.ToString().ToUpperInvariant()} {Mod(a):+0;−0;+0} +{Proficiency} prof{gear} +{Training(Gift.Precision)} aim";
     }
-    public int SpellDC => 8+AttackBonus(3);
+    public int SpellDC => 8+Proficiency+Mod(Ability.Int)+Training(Gift.Sorcery)+(HasSet("Star")?2:0);
+    public int InitiativeBonus => Mod(Ability.Dex)+(EquippedDie==Relic.Dawn?3:0);
     public int MaxSlots => Mage?2:1;
     public int Slots { get; private set; }
     public int Turn { get; private set; }
     public int Steps { get; private set; }
-    public int Speed => Status==Affliction.Dazed?3:6;
+    public int Speed => (EquippedDie==Relic.Gale?8:6)/(Status==Affliction.Dazed?2:1);
     public int Block { get; private set; }
     public bool ActionReady { get; private set; }
     public bool BonusReady { get; private set; }
@@ -121,6 +130,9 @@ public partial class Run
         log.Clear();
         Turn=1;
         Block=Die=Steps=EnemyRoll=Save=Failures=Successes=Initiative=0;
+        if(Ward) Block=8;
+        TalentReady=true;
+        Pickup="";
         Slots=MaxSlots;
         Reaction=true;
         ActionReady=BonusReady=ExtraStrike=Dodging=Disengaged=Feinting=false;
@@ -149,12 +161,12 @@ public partial class Run
             }
             return;
         }
-        Initiative=Die+Mod(Ability.Dex);
+        Initiative=Die+InitiativeBonus;
         foreach(var f in Foes) f.Initiative=D20()+f.Dex;
         var order=Foes.OrderByDescending(f=>f.Initiative).ToArray();
         foreach(var f in order.Where(f=>f.Initiative>Initiative)) pending.Enqueue(f);
         RollResult=pending.Count==0?"You act first":$"{pending.Peek().Name} acts first";
-        Record($"Initiative • You {Die} + {Mod(Ability.Dex)} = {Initiative}   /   "+
+        Record($"Initiative • You {Die} + {InitiativeBonus} = {Initiative}   /   "+
             string.Join("   /   ",order.Select(f=>$"{f.Name} {f.Initiative}")));
         NextActor();
     }
@@ -220,9 +232,9 @@ public partial class Run
             +(Matching && Equipped[0]?.Set=="Ash"?1:0);
         return Upgrades[card]+(card switch {
             0=>Mod(Ability.Str)+bonus+(Equipped[0]?.Level??0)+(Sky==Weather.Storm?2:0),
-            1=>bonus+(Sky==Weather.Sunny?2:Sky==Weather.Rain?-2:0),
+            1=>bonus+Training(Gift.Sorcery)+(Sky==Weather.Sunny?2:Sky==Weather.Rain?-2:0),
             2=>1+(Sky==Weather.Frost?2:Sky==Weather.Storm?-1:0),
-            _=>bonus+(Sky==Weather.Rain?3:0)
+            _=>bonus+Training(Gift.Sorcery)+(Mage && Level>=5?Mod(Ability.Int):0)+(Sky==Weather.Rain?3:0)
         });
     }
     public bool CanPlay(int card) => Phase==Phase.Play && (card switch {
@@ -230,7 +242,7 @@ public partial class Run
     });
     (int face,int roll,int amount,string line) Attack(int card,Foe foe,bool feint)
     {
-        var (face,check)=Check(feint,Disadvantage(card));
+        var (face,check)=Check(feint || Foresight,Disadvantage(card));
         int bonus=AttackBonus(card);
         string line=$"{check} + {bonus} = {face+bonus} vs AC {foe.AC}";
         if(!Hits(face,bonus,foe.AC)) return (face,0,0,line+" • Miss");
@@ -291,7 +303,7 @@ public partial class Run
 
     void EnemyAttack(Foe f,bool opportunity)
     {
-        var (face,check)=Check(false,Dodging);
+        var (face,check)=Check(f.Sprite=="seer" && f.Place.Distance(Hero)>3,Dodging);
         EnemyRoll=face;
         Taken=Save=0;
         string line=$"{(opportunity?"Opportunity":f.Name)} • {check} + {f.Attack} = {face+f.Attack} vs AC {AC}";
@@ -308,6 +320,12 @@ public partial class Run
         Taken=raw-absorbed;
         Hp=Math.Max(0,Hp-Taken);
         Response=$"{line} • {(face==20?"Crit! ":"")}−{Taken} HP";
+        if(f.Sprite=="thorn" && Taken>0)
+        {
+            int old=f.Hp;
+            f.Drain(Taken);
+            if(f.Hp>old) Response+=$" • Drained {f.Hp-old}";
+        }
         Record($"{Response} ({dice} + {f.Bonus}, {absorbed} absorbed)");
         if(Hp==0)
         {
@@ -320,8 +338,8 @@ public partial class Run
         }
         if(Taken==0) return;
         var (status,ability)=f.Sprite switch {
-            "skull"=>(Affliction.Hexed,Ability.Wis),
-            "king" or "bat"=>(Affliction.Dazed,Ability.Con),
+            "skull" or "seer" or "keeper"=>(Affliction.Hexed,Ability.Wis),
+            "king" or "bat" or "guard" or "moth"=>(Affliction.Dazed,Ability.Con),
             _=>(Affliction.Poisoned,Ability.Con)
         };
         int dc=8+f.Attack,mod=SaveBonus(ability);
@@ -372,7 +390,7 @@ public partial class Run
         else
         {
             var path=Crossroads.Search(f.Place,Hero,Open,Columns*Rows);
-            foreach(var next in path.Take(3))
+            foreach(var next in path.Take(f.Sprite=="moth"?5:3))
             {
                 if(Threat(f)) break;
                 f.Place=next;

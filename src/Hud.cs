@@ -140,7 +140,12 @@ public partial class Battle
         Dot(x,37,4,Gold);Dot(x,45,8,"e9a14b");
         DrawColoredPolygon([V(x-8,44),V(x+8,44),V(x+11,53),V(x-11,53)],C("e9a14b"));
         Box(x-11,52,22,3,Gold);Dot(x,58,3,Gold);Line(x-5,43,x-5,50,Cream,3);
-        Label($"Bell {game.Round} / 10",left+111,47,21,Cream,true);
+        Label($"Bell {game.Round} / {(game.Below?Run.LastRound:Run.FerryRound)}",left+111,47,21,Cream,true);
+        if(Exploring)
+        {
+            string chimes=game.Restored?$"Choir restored   {game.Chimes}":$"Chimes   {game.Chimes} / {Run.Choir}";
+            Caption($"{game.RegionName}   •   {chimes}",99,Gold);
+        }
         if(!Exploring)
         {
             Line(728,33,728,61,Rim);
@@ -161,10 +166,10 @@ public partial class Battle
             var route=game.Map.Routes[i];
             var p=World(Point(route.Place));
             float x=Mathf.Clamp(p.X,95+182*i,1345-182*(2-i));
-            float y=Math.Max(135,p.Y-116);
+            float y=Math.Max(145,p.Y-116);
             var hero=World(walker);
             if(Math.Abs(x-hero.X)<128 && hero.Y>y-40 && hero.Y<y+112)
-                y=Math.Max(135,hero.Y-107);
+                y=Math.Max(145,hero.Y-107);
             bool close=i==game.Nearby,available=game.Accessible(i);
             string accent=available?StopColors[(int)route.Stop]:Pale;
             bool hot=Hot(x-84,y-22,168,44,()=>Approach(route));
@@ -198,7 +203,7 @@ public partial class Battle
     string SkillDetail(int i)
     {
         string check=i switch {1=>$"DEX DC {game.SpellDC} • half on save",2=>"Temporary HP",
-            _=>$"+{game.AttackBonus(i)} vs AC"+(game.Feinting==game.Disadvantage(i)?"":game.Feinting?" • Advantage":" • Disadvantage")};
+            _=>$"+{game.AttackBonus(i)} vs AC"+((game.Feinting || game.Foresight)==game.Disadvantage(i)?"":game.Feinting || game.Foresight?" • Advantage":" • Disadvantage")};
         return $"{Run.Card(i)}   •   {check}   •   {SkillDice(i)}   •   {Aim(i)}";
     }
 
@@ -372,12 +377,14 @@ public partial class Battle
             Resource(229,"Reaction",game.Reaction,Mint);
         }
         if(game.Status!=Affliction.None) Caption(game.Condition,131,Red,1260,282);
+        bool overSigil=game.Sigil is Cell tile && new Rect2(Grid(Point(tile))-V(39,32),V(78,64)).HasPoint(GetLocalMousePosition());
+        if(game.Sigil!=null && !overSigil) Caption(game.HealingSigil?"Spring • Heal 8":"Spark • Slot or shield",653,game.HealingSigil?Mint:"efb8ff",1260,310);
         bool raised=hoveredCard>=0 || Array.Exists(lift,t=>t>0);
         float cx=raised?270:720,cy=raised?657:643;
         if(roll && game.Hp==0) Caption($"Death saves   •   {game.Successes} successes   /   {game.Failures} failures   •   Roll 10+",cy,Red,cx,490);
         else if(noticeTime>0) Caption(notice,cy,Gold,cx,490);
         else if(hoveredCard>=0) Caption(SkillDetail(hoveredCard),cy,Cream,cx,490);
-        else if(roll) Caption($"Roll initiative   •   d20 + {game.Mod(Ability.Dex)} DEX",cy,Gold,cx,490);
+        else if(roll) Caption($"Roll initiative   •   d20 + {game.InitiativeBonus}",cy,Gold,cx,490);
         else if(game.Result.Length>0) Caption(game.Result,cy,Gold,cx,raised?490:670);
         else if(game.Response.Length>0 && flash>-3) Caption(game.Response,cy,Mint,cx,raised?490:660);
         else if(usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
@@ -385,9 +392,12 @@ public partial class Battle
         if(inspected>=0 || (inspectTime>0 && !roll))
         {
             var f=game.Foes[inspected>=0?inspected:target];
-            Caption($"{f.Name}   •   AC {f.AC}   •   +{f.Attack} to hit   •   {f.Reach*5} ft   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
+            Caption($"{f.Name}   •   AC {f.AC}   •   +{f.Attack} to hit   •   {f.Reach*5} ft   •   {f.Trait}",101,Cream);
         }
+        else if(overSigil) Caption(game.SigilEffect,101,game.HealingSigil?Mint:"efb8ff");
         else if(lesson>=0) Tutorial();
+        else if(roll && game.Hp>0 && (game.Round%3==0 || game.Round==Run.FerryRound))
+            Caption($"{game.Foes[1].Name}   •   {game.Foes[1].Trait}",101,Gold);
     }
 
     void FieldHud()

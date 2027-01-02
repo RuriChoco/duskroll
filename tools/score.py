@@ -1,4 +1,4 @@
-"""Render the two original looping Duskroll cues. Requires NumPy and FFmpeg with libvorbis."""
+"""Render the original looping Duskroll cues. Requires NumPy and FFmpeg with libvorbis."""
 from pathlib import Path
 import subprocess
 import numpy as np
@@ -26,10 +26,12 @@ CALL = [
 ]
 
 
-def render(combat):
+def render(combat, depths=False):
     rng = np.random.default_rng(872 if combat else 691)
     pulse = RATE // 4 if combat else RATE // 3
     count = 40 if combat else 32
+    if depths:
+        pulse, count = RATE*3//8, 24
     audio = np.zeros((count * 6 * pulse, 2))
 
     def add(at, samples, pan):
@@ -61,6 +63,31 @@ def render(combat):
         add(at, y*env*gain, pan)
 
     for bar in range(count):
+        if depths:
+            # A slow, uneven call from the submerged schoolhouse, answered across the channel.
+            bass, third, top = [
+                (38,53,64),(34,53,62),(43,58,65),(36,55,62),
+                (38,53,60),(41,57,64),(31,53,58),(33,52,61)
+            ][bar%8]
+            at = bar*6
+            voice(at,bass,5.8,.24,"bass")
+            voice(at,third,5.8,.13,"strings",-.55)
+            voice(at+.5,top,5.3,.085,"strings",.55)
+            for beat, pitch in [(0,bass+12),(2.5,third),(4,top)]:
+                voice(at+beat,pitch,2.1,.17,"harp",-.38)
+            calls = [
+                [(0,69),(1.5,76),(4,72)], [(1,70),(4.5,65)],
+                [(.5,74),(3,77)], [(0,67),(2,64),(3.5,62)],
+                [(2,65),(3,69),(5,72)], [(.5,76),(3,69)],
+                [(1,70),(2.5,65),(4,62)], [(1,61),(4.5,64)]
+            ]
+            for beat, pitch in calls[bar%8]:
+                voice(at+beat,pitch,2.4,.23,"bell",.32)
+                if 8<=bar<16:
+                    voice(at+beat+1,pitch-12,1.3,.12,"reed",-.48)
+                if bar>=16:
+                    voice(at+beat+2,pitch+12,1.5,.085,"bell",-.33)
+            continue
         idx = (bar + (8 if combat else 0)) % 16
         root, *notes = CHORDS[idx]
         at = 6 * bar
@@ -96,7 +123,7 @@ def render(combat):
     for seconds, amount in [(.083, .11), (.149, .08), (.303, .10), (.52, .065)]:
         audio += amount * np.roll(audio[:, ::-1], round(RATE*seconds), axis=0)
     audio *= .8/np.max(np.abs(audio))
-    name = "ten-watches" if combat else "ferry-lights"
+    name = "roll-call" if depths else "ten-watches" if combat else "ferry-lights"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE),
                     "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "4",
                     str(ART / (name + ".ogg"))], input=audio.astype("<f4").tobytes(), check=True)
@@ -105,3 +132,4 @@ def render(combat):
 if __name__ == "__main__":
     render(False)
     render(True)
+    render(False, depths=True)

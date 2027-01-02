@@ -1,18 +1,25 @@
 # Vale Expedition: rules and probabilities
 
-Duskroll adapts the 2014 fifth-edition combat rules for a solo, ten-encounter roguelite. The heroes, abilities, monsters, equipment, rest schedule and recovery at zero HP are specific to the Vale.
+Duskroll adapts the 2014 fifth-edition combat rules for a solo roguelite. The heroes, abilities, monsters, equipment, rest schedule and recovery at zero HP are specific to this game.
 
 ## Planning the crossing
 
-The route chart reveals ten procedurally generated crossings. Follow trails and bridges to inspect a landmark. Visiting commits you to its weather and lane. You can move at most one lane over at the next bell. The first center trail is always sunny.
+The route chart shows the ten crossings of Chapter I or the five crossings of Chapter II. Follow trails and bridges to inspect a landmark. Visiting commits you to its weather and lane. You can move at most one lane over at the next bell. The first center trail is always sunny. At bell 11 all lanes reopen.
 
 | Landmark | Effect before battle |
 | --- | --- |
-| Trader | Buy a blade, mail or an 18 HP potion. Gear replaces the upgrade in its slot. |
-| Forge | Spend a rune for a 75% chance to add 1 damage or 1 temporary HP to a card for the run. |
+| Trader | Buy a blade, mail, an immediate 18 HP potion or a portable tonic for 24 gold. Gear replaces the upgrade in its slot. |
+| Forge | Spend a rune for a 75% chance to add 1 damage or 1 temporary HP to a card for the run. Spend two runes for a guaranteed tonic. |
 | Shrine | Recover up to 22 HP. |
 | Treasure | Collect 18–40 gold and a rune. |
 | Ruins | Fight a Gatekeeper in the first enemy slot for double base gold. |
+| Garden | Take two runes or try WIS to heal 12 HP and pack two tonics. |
+| Beacon | Sell brass for 30 gold or try STR for a chime and 8 temporary HP. |
+| Oracle | Take 8 temporary HP or try INT for advantage on attack rolls throughout the battle. |
+
+At the last three sites the check is d20 + ability modifier against DC 12. A failed attempt yields six gold. Choose once before fighting. You can carry three tonics at most.
+
+Each crossing has a side trail below the river. Walk onto its bell to gather a lost chime and six gold. If that pickup brings your chime count to a multiple of three, you also gain a rune. Collect six chimes before the last battle for a different ending. Opening the route chart shows your tally.
 
 ## Heroes
 
@@ -21,13 +28,13 @@ The route chart reveals ten procedurally generated crossings. Follow trails and 
 | Knight | 16 | 12 | 16 | 12 | 10 | 8 | 40 / 16 | STR, CON |
 | Ember Mage | 8 | 14 | 14 | 16 | 13 | 10 | 30 / 15 | INT, WIS |
 
-Both start at level 3 with 35 gold and one rune. Each ability modifier is `(score − 10) / 2`, rounded down. After bells 3, 6 and 9, gain a level and 8 HP as Knight or 6 HP as Mage. At level 4 the Knight gains 2 STR and the Mage gains 2 INT. At level 5 proficiency increases from +2 to +3, Bolt gains a second damage die and the Knight can Strike twice with one Attack action.
+Both start at level 3 with 35 gold and one rune. Each ability modifier is `(score − 10) / 2`, rounded down. After bells 3, 6, 9 and 12, gain a level and 8 HP as Knight or 6 HP as Mage. Choose a stacking gift: Vigor (+6 max and current HP), Precision (+1 to attack rolls), or Sorcery (+1 Firestorm save DC and +1 damage to both spells). At level 4 the Knight gains 2 STR and the Mage gains 2 INT. At level 5 proficiency increases from +2 to +3, Bolt gains a second damage die, the Mage adds INT to Bolt damage and the Knight can Strike twice with one Attack action.
 
 ## Combat
 
 Each d20 face has a 5% chance. At battle start every combatant rolls d20 + DEX modifier. Highest total acts first and the order repeats. Heroes win ties; tied foes use their spawn order. The large die shows the natural roll. **Tactics & log** shows the last nine events, including modifiers, saves and damage.
 
-Move up to 30 feet before or after acting, in five-foot steps along the grid. Range includes diagonals. Rocks block movement. Enemies move up to three tiles toward you and can attack immediately if in reach. Each actor gets one reaction, which refreshes at the start of their turn. Leaving melee reach triggers an automatic melee attack before the step. A red diamond means the click path crosses such a boundary. Skeletons attack up to four tiles away and retreat after a close attack, which can trigger your reaction. Kings and Gatekeepers have two-tile melee reach; others have one.
+Move up to 30 feet before or after acting, in five-foot steps along the grid. Range includes diagonals. Rocks block movement. Most enemies move up to three tiles toward you; moths move five. They can attack immediately if in reach. Each actor gets one reaction, which refreshes at the start of their turn. Leaving melee reach triggers an automatic melee attack before the step. A red diamond means the click path crosses such a boundary. Skeletons attack up to four tiles away and retreat after a close attack, which can trigger your reaction. Kings, Gatekeepers, Bell Guards and the Tollkeeper have two-tile melee reach; others have one.
 
 ### Actions
 
@@ -43,6 +50,11 @@ Choose one main action, and up to one bonus action in either order. End your tur
 | Disengage | Action | Movement provokes no opportunity attacks this turn. |
 | Guard | Bonus | Gain 1d4 + 1 temporary HP. Keep the higher pool; it absorbs damage first and expires after battle. |
 | Feint | Bonus | Advantage on your next attack this turn. |
+| Second Wind | Bonus | Knight, once per fight. Heal 1d10 + hero level. |
+| Rekindle | Bonus | Mage, once per fight. Refill one spent spell slot. |
+| Tonic | Bonus | Consume a tonic to restore 12 HP and remove your condition. |
+
+Starting at bell 2, move onto a glowing sigil for a one-time benefit. A mint spring restores up to 8 HP. A violet spark restores one spent slot or grants 6 temporary HP if slots are full. These pickups use movement only.
 
 ### Reading a roll
 
@@ -52,7 +64,7 @@ For example, a starting Knight rolls 12 + 3 STR + 2 proficiency = 17 against a g
 
 Advantage rolls two d20s and keeps the higher. Disadvantage keeps the lower. Opposing sources cancel and duplicates never stack. Against that goblin the Knight hits 79.75% of the time with advantage and 30.25% with disadvantage. Any adjacent enemy gives Bolt disadvantage.
 
-After a foe damages your HP, roll a save against DC 8 + its attack bonus. Add your ability modifier and proficiency if trained. Skeletons hex (WIS save, −2 AC), bats and kings daze (CON, half speed), and others poison (CON, attack disadvantage). The latest failed save sets the condition until your turn ends.
+After a foe damages your HP, roll a save against DC 8 + its attack bonus. Add your ability modifier and proficiency if trained. Skeletons, seers and the Tollkeeper hex (WIS save, −2 AC). Bats, kings, guards and moths daze (CON, half speed). Other enemies poison (CON, attack disadvantage). The latest failed save sets the condition until your turn ends or you drink a tonic.
 
 ### Solo recovery
 
@@ -60,15 +72,17 @@ At 0 HP enemies pause and the lantern protects you while you roll death saves. A
 
 ## Equipment and weather
 
-Blades add their level to Strike attack and damage rolls. Mail adds its level to AC. Matching Ash gear adds 1 damage and matching Oak adds 1 AC. Sun adds 2 Firestorm damage. Rain subtracts 2 Firestorm damage and adds 3 Bolt damage. Frost adds 2 temporary HP to Guard. Storms add 2 Strike damage and subtract 1 from Guard.
+Blades add their level to Strike attack and damage rolls. Mail adds its level to AC. Matching Ash gear adds 1 damage, Oak adds 1 AC, Star adds 2 to the Firestorm save DC, and Tide restores 5 extra HP on victory. Sun adds 2 Firestorm damage. Rain subtracts 2 Firestorm damage and adds 3 Bolt damage. Frost adds 2 temporary HP to Guard. Storms add 2 Strike damage and subtract 1 from Guard.
 
-After victory, roll d20 + CHA modifier. A total of 16+ grants a random uncollected die, or a rune if all are owned. Bells 1, 4 and 7 guarantee a die if any remain. Otherwise 10–15 awards ten bonus gold. Before initiative choose Vale (no perk), Blood (+2 damage at half HP or less), Frost (+1 AC), or Cursed (+3 damage, −2 AC). All use the same fair d20.
+After victory, roll d20 + CHA modifier. A total of 16+ grants a random uncollected die, or a rune if all are owned. Bells 1, 4, 7, 11 and 13 guarantee a die if any remain. Otherwise 10–15 awards ten bonus gold. Before initiative choose Vale (no perk), Blood (+2 damage at half HP or less), Frost (+1 AC), Cursed (+3 damage, −2 AC), Gale (+10 feet of movement), or Dawn (+3 initiative and +1 to ability saves). All use the same fair d20.
 
-## The ten bells
+## Guardians and the Drowned City
 
-Each victory awards 13–20 gold plus the wave number, one rune and up to 5 HP. A loot goblin has a 0.5% chance to replace the third enemy, carrying an additional 5–80 gold. The tenth wave's second foe is 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King and 10% ordinary monster.
+Each victory awards 13–20 gold plus the wave number, one rune and up to 5 HP. A loot goblin has a 0.5% chance to replace the third enemy, carrying an additional 5–80 gold. The tenth wave's second foe is 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King and 10% Exiled King.
 
-Clear bell 3 to unlock the Mage. Clearing all ten waves resolves Mira's rescue and reveals a second die. Only preferences, bindings and hero unlocks persist.
+The Thorn Prince at bell 3 drains up to 4 HP on a damaging hit. Mirrorwing at bell 6 can move five tiles. The Ice Marshal at bell 9 has AC 18 until wounded, then AC 14. At bell 12, the Blind Astrologer rolls with advantage beyond 15 feet. The Tollkeeper at bell 15 reaches three tiles. Kings and the Tollkeeper gain +2 to hit and damage at half HP or below. See **How to Play → Bestiary** to review enemy traits.
+
+Clear bell 3 to unlock the Mage. Clearing ten waves rescues Mira. Choose Main Menu to finish or Descend to enter Chapter II at full HP with your hero, equipment and inventory. The final five encounters resolve the eleventh bell. Only preferences, bindings and hero unlocks persist between runs.
 
 ## Rules attribution
 

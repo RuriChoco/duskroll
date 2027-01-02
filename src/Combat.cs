@@ -124,14 +124,14 @@ public partial class Battle
         LocalSpace(feet-V(0,lift),face*lean,V(face*unit,unit));
         DrawTextureRectRegion(art["actors"],new(-24,-43,48,48),new(frame*48,row*48,48,48),
             new Color(hit?C("ff9595"):Colors.White,alpha));
-        if(sprite is not ("slime" or "bat") && frame!=6 && alpha>.8f)
+        if(sprite is not ("slime" or "bat" or "moth") && frame!=6 && alpha>.8f)
         {
             var hand=frame switch {4=>V(8,-28),5=>V(17,-16),_=>V(6,-7)};
             var pivot=feet-V(0,lift)+V(hand.X*face,hand.Y).Rotated(lean*face)*unit;
             LocalSpace(pivot,(lean+blade)*face,V(face*unit,unit));
             if(sprite is "mage" or "knight")
                 castPoint=pivot+V(0,-(sprite=="mage"?22:26)*unit).Rotated((lean+blade)*face);
-            if(sprite=="mage")
+            if(sprite is "mage" or "seer")
             {
                 Box(-2,-22,4,33,Ink);Box(-1,-22,2,32,"bc7042");
                 Dot(0,-22,5,Gold);Dot(0,-22,3,"aa54ff");Diamond(0,-23,2,Cream);
@@ -189,7 +189,7 @@ public partial class Battle
     {
         var dir=(Grid(walker)-Grid(Point(f.Place))).Normalized();
         int face=dir.X<0?-1:1;
-        float size=f.Sprite=="king"?105:82;
+        float size=f.Sprite is "king" or "keeper" || game.Foes[1]==f && game.Round%3==0?105:82;
         if(hurt)
         {
             float kick=S(Mathf.Pi*Math.Min(1,After*1.3f));
@@ -207,7 +207,7 @@ public partial class Battle
         float dash=f.Place.Distance(origin)>1?14:f.Sprite is "slime" or "bat"?55:36;
         float height=f.Sprite switch {
             "slime"=>44*S(Math.Clamp((progress-.14f)/.35f,0,1)*Math.PI),
-            "bat"=>14+29*Wind-8*Reach,
+            "bat" or "moth"=>14+29*Wind-8*Reach,
             "king"=>31*Wind,
             _=>Reach*13
         };
@@ -405,7 +405,20 @@ public partial class Battle
                     DrawDashedLine(from,hero,C("ff8366bf"),2,9);
                     DrawArc(from,45+Wind*7,0,Mathf.Tau,32,C("ff6b5999"),3,true);
                 }
-                if(f.Sprite=="slime" && Impact)
+                if(f.Sprite is "seer" or "keeper")
+                {
+                    if(!Impact) DrawArc(from,22+Wind*20,0,Mathf.Tau,24,C("b478fd"),4,true);
+                    if(progress>.28f && progress<.68f) Lightning(from,hero);
+                }
+                else if(f.Sprite=="thorn" && Impact && game.Taken>0)
+                {
+                    for(int j=0;j<7;j++)
+                    {
+                        var bead=hero.Lerp(from,Math.Clamp(After*1.6f-j*.1f,0,1))+V(0,-12*S(After*5+j));
+                        Diamond(bead.X,bead.Y,5,Mint);
+                    }
+                }
+                else if(f.Sprite=="slime" && Impact)
                     DrawArc(hero,16+After*73,0,Mathf.Tau,48,new Color(C("c780ff"),1-After),6,true);
                 else if(f.Place.Distance(origin)<=1) Slash(from+dir*24,dir,"ff5845",f.Sprite=="bat");
                 else if(!Impact)

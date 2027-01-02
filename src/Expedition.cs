@@ -11,7 +11,7 @@ public readonly record struct Cell(int X,int Y)
     public static readonly Cell[] Directions = [new(0,-1),new(1,0),new(0,1),new(-1,0)];
 }
 
-public enum Stop { Trader, Forge, Shrine, Treasure, Ruins }
+public enum Stop { Trader, Forge, Shrine, Treasure, Ruins, Garden, Beacon, Oracle }
 public enum Tile { Grass, Trail, River, Bridge, Tree, Boulder }
 public record Route(Cell Place, Stop Stop, Weather Weather)
 {
@@ -20,6 +20,9 @@ public record Route(Cell Place, Stop Stop, Weather Weather)
         Stop.Forge => "Spend runes on skills",
         Stop.Shrine => "Recover 22 health",
         Stop.Treasure => "Find gold and a rune",
+        Stop.Garden => "Brew a remedy or gather runes",
+        Stop.Beacon => "Light the beacon or salvage its brass",
+        Stop.Oracle => "Read the stars or take a blessing",
         _ => "Elite fight • double gold"
     };
 }
@@ -30,6 +33,7 @@ public sealed class Crossroads
     public static readonly Cell Spawn=new(15,13);
     public readonly int Seed;
     public readonly Route[] Routes;
+    public readonly Cell Chime;
     readonly Tile[,] map=new Tile[Width,Height];
     public Tile At(Cell p) => p.X>=0 && p.Y>=0 && p.X<Width && p.Y<Height ? map[p.X,p.Y] : Tile.Tree;
     public bool Walkable(Cell p) => At(p) is Tile.Grass or Tile.Trail or Tile.Bridge;
@@ -38,7 +42,7 @@ public sealed class Crossroads
     {
         Seed=seed;
         var rng=new Random(seed);
-        Stop[] stops=[Stop.Trader, Stop.Forge, (Stop)rng.Next(2,5)];
+        Stop[] stops=[Stop.Trader, Stop.Forge, (Stop)rng.Next(2,wave==1?5:8)];
         rng.Shuffle(stops);
         Routes=new Route[3];
         for(int x=0;x<Width;x++)
@@ -66,6 +70,11 @@ public sealed class Crossroads
         }
         for(int x=14;x<=16;x++)
         for(int y=12;y<=14;y++) map[x,y]=Tile.Trail;
+        // A short detour from the main paths; always reachable from spawn.
+        int side=rng.Next(2)==0?-1:1;
+        Chime=new(15+side*rng.Next(4,8),rng.Next(14,17));
+        for(int x=15;x!=Chime.X;x+=side) map[x,14]=Tile.Trail;
+        for(int y=14;y<=Chime.Y;y++) map[Chime.X,y]=Tile.Trail;
     }
 
     public List<Cell> Path(Cell from, Cell goal) =>

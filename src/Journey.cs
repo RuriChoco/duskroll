@@ -7,10 +7,10 @@ public partial class Battle
 {
     readonly AudioStreamPlayer music = new() { VolumeDb = -48 };
     readonly string[] sprites = "vale knight mage strike fire guard goblin loot king skull slime bat actors terrain props".Split();
-    AudioStreamOggVorbis ferry = null!, watches = null!;
+    AudioStreamOggVorbis ferry = null!, watches = null!, depths = null!;
     int loaded;
     bool skipIntro;
-    int LoadCount => sprites.Length+3;
+    int LoadCount => sprites.Length+4;
 
     // Load in small batches so the splash can render and its progress reflects actual work.
     void LoadStep()
@@ -20,7 +20,7 @@ public partial class Battle
             string key=sprites[loaded++];
             art[key]=GD.Load<Texture2D>($"res://art/{key}.png");
         }
-        else if(loaded==sprites.Length+2)
+        else if(loaded==sprites.Length+3)
         {
             bell.Stream=TowerBell();
             loaded++;
@@ -28,10 +28,13 @@ public partial class Battle
         else if(loaded<LoadCount)
         {
             bool first=loaded==sprites.Length;
-            var track=GD.Load<AudioStreamOggVorbis>(first ? "res://art/ferry-lights.ogg" : "res://art/ten-watches.ogg");
+            bool second=loaded==sprites.Length+1;
+            var track=GD.Load<AudioStreamOggVorbis>(first ? "res://art/ferry-lights.ogg" :
+                second?"res://art/ten-watches.ogg":"res://art/roll-call.ogg");
             track.Loop=true;
             if(first) ferry=track;
-            else watches=track;
+            else if(second) watches=track;
+            else depths=track;
             loaded++;
         }
         else if(skipIntro || clock>=1.8) Home();
@@ -55,7 +58,8 @@ public partial class Battle
 
     void UpdateScore(float delta)
     {
-        var desired = stage==Stage.Playing && BattleActive ? watches : ferry;
+        var desired = stage==Stage.Playing && BattleActive ? watches :
+            game.Below && stage is Stage.Playing or Stage.Epilogue ? depths : ferry;
         if(music.Stream!=desired && music.VolumeDb<=-46)
         {
             music.Stream=desired;
@@ -130,7 +134,7 @@ public partial class Battle
         Label("DUSKROLL",720,172-drop,102,"22142f",true);
         Label("DUSKROLL",720,166-drop,102,"ffe2a1",true);
         Panel(568,233,304,41,"19132ddf",Brass,17);
-        Label("The Tenth Bell",720,253,22,Cream,true);
+        Label("The Drowned City",720,253,22,Cream,true);
         Diamond(576,253,6,Gold);Diamond(864,253,6,Gold);
         Button(720,471,328,68,"New Game",()=>stage=Stage.Story,true,true,26);
         Button(720,552,304,56,"How to Play",()=>sheet=Sheet.Guide);
@@ -151,19 +155,32 @@ public partial class Battle
         }
         Ferry(ending);
         Corners();
-        Label(ending ? "Chapter I   •   Complete" : "Chapter I",720,87,24,Gold,true);
-        Label(ending ? "The Eleventh Bell" : "The Last Ferry",720,153,54,Cream,true);
+        bool finale=ending && game.Below;
+        if(finale) Box(0,0,1440,390,"19669b40");
+        Label(finale?"Chapter II   •   Complete":ending ? "Chapter I   •   Complete" : "Chapter I",720,87,24,Gold,true);
+        Label(finale?game.Restored?"The Choir Returns":"The Last Watch":ending ? "The Eleventh Bell" : "The Last Ferry",720,153,54,Cream,true);
         Rule(720,208,365,Gold);
         Panel(242,392,956,368,"111022f5",Brass,22);
         Panel(251,401,938,350,"16152bda","483553",16);
         Diamond(720,392,9,Gold);
-        if(ending)
+        if(finale)
+        {
+            Label("The Tollkeeper lowers its hammer. Mira reads the first name aloud.",720,458,25);
+            Label(game.Restored?"Your chimes answer, one voice after another. Windows light up.":"The sound travels through the streets. No one answers.",720,501,25);
+            Label(game.Restored?"By dawn the ferry is full. The bell tower stands empty.":"Mira takes the first watch. You take the second.",720,544,25);
+            Label($"15 bells   •   {game.Chimes} chimes   •   Level {game.Level} {(game.Mage?"Ember Mage":"Knight")}",720,608,26,Gold);
+            Button(720,691,284,60,"Main Menu",Home,true);
+        }
+        else if(ending)
         {
             Label("The tenth bell rings. You lift the chain and the ferry slips through.",720,458,25);
             Label("Mira jumps ashore, one fist closed around a second die.",720,501,25);
             Label("“I heard you rolling,” she says. “Who was rolling back?”",720,544,25);
-            Label("Far beneath the riverbed, an eleventh bell answers.",720,608,26,Gold);
-            Button(720,691,284,60,"Main Menu",Home,true);
+            Label("An eleventh bell answers. Follow Mira below for five more crossings?",720,608,25,Gold);
+            Button(916,691,400,60,"Chapter II   •   Descend",()=>{
+                game.Descend();stage=Stage.Playing;ResetField();
+            },true);
+            Button(515,691,300,60,"End run",Home);
         }
         else
         {
@@ -230,7 +247,7 @@ public partial class Battle
         Button(872,408,215,52,noMusic?"Off":"On",()=>{noMusic=!noMusic; Save();});
         Text("New game tutorial",460,492,25);
         Button(872,492,215,52,skipTutorial?"Skip":"Show",()=>{skipTutorial=!skipTutorial; Save();});
-        Label("Music:  Ferry Lights   /   Ten Watches",720,554,19,Pale);
+        Label("Music:  Ferry Lights   /   Ten Watches   /   Roll Call",720,554,19,Pale);
         Button(720,607,275,50,"Controls",()=>sheet=Sheet.Controls);
         Button(720,672,188,50,"Back",Back,true);
     }

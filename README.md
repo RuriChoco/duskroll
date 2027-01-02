@@ -1,14 +1,22 @@
-# Duskroll — Vale Expedition
+# Duskroll — The Drowned City
 
-A top-down tactical roguelite for Windows x64. Plan a route across ten forest crossings, visit one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
+A top-down tactical roguelite for Windows x64. Take the Knight or Ember Mage across four regions and up to fifteen procedurally generated crossings. Choose one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.5.0/Duskroll-v0.5.0-win-x64.zip)** · [Watch combat](https://github.com/RuriChoco/duskroll/releases/download/v0.5.0/Duskroll-v0.5.0-combat.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.6.0/Duskroll-v0.6.0-win-x64.zip)** · [Watch gameplay](https://github.com/RuriChoco/duskroll/releases/download/v0.6.0/Duskroll-v0.6.0-city.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
 ## Chapter I: The Last Ferry
 
-Mira is aboard the last ferry out of the vale. A chain blocks the river and the water is rising. Reach the chain wheel before the tenth bell to get your sister ashore.
+Mira is aboard the last ferry out of Lantern Vale. A chain blocks the river and the water is rising. Cross Cinder Orchard and Rime Pass to reach the chain wheel before the tenth bell.
+
+## Chapter II: The Drowned City
+
+Once Mira is safe, you can end the run or choose **Descend**. Your hero starts the next five crossings at full health with all gear, gifts and supplies intact. Find out why the school bell still rings in an empty city.
+
+![Coral and flooded houses around the Oracle, Forge and Trader](docs/city.png)
+
+Look for a small gold bell on the bank where you arrive at each crossing. Walk onto it before visiting a landmark to collect a lost chime. **Six chimes change the ending.** You can start collecting them at the very first crossing.
 
 ## Play
 
@@ -22,7 +30,9 @@ Choose **New Game → Knight**. Open **Routes** to preview all ten crossings. Fo
 
 ![The route chart shows weather and services for each possible path](docs/routes.png)
 
-Trade gold for gear or healing, spend runes at a forge, or choose the third landmark: a shrine, treasure or an elite fight in the ruins. Clear three waves to unlock the Ember Mage. Closing the game ends your run. The Mage unlock, controls, audio, motion and tutorial settings persist.
+The Trader sells gear and healing. The Forge turns runes into stronger cards or portable tonics. The third trail may lead to a Shrine, Treasure, Ruins, Garden, Beacon or Oracle. At the last three, take a sure reward or roll an ability check. At the Beacon, for example, you can sell the brass for 30 gold or risk a Strength check to ring the bell for a chime and temporary HP.
+
+Clear three waves to unlock the Ember Mage. Closing the game ends your run. The Mage unlock, controls, audio, motion and tutorial settings persist.
 
 ## Combat
 
@@ -31,6 +41,8 @@ Duskroll adapts the 2014 fifth-edition combat rules for solo play. Click the d20
 ![Initiative roll with the Dexterity modifier and first combatant](docs/dice.png)
 
 On your turn move up to 30 feet, take **one action** and use **one bonus action** in any order. Each step costs 5 feet. Click **End turn** or press Enter / RB when done. Open **Tactics & log** with Space / LB to review individual rolls, Dash, Dodge, Disengage or use a bonus action to Feint.
+
+Once per fight, the Knight can use **Second Wind** to heal and the Mage can **Rekindle** a spent spell slot. Both are bonus actions in Tactics. You can also spend a bonus action to drink a tonic, heal 12 HP and clear a condition. From bell two onward, walk onto the mint cross to heal or the violet diamond to recover a spell slot or gain temporary HP.
 
 ![The Knight faces three foes. Red diamonds mark moves that provoke opportunity attacks.](docs/arena.png)
 
@@ -45,7 +57,7 @@ The four overlapping cards show a shortcut and their cost (A or B). [Hover to li
 
 Hover over a foe or cycle targets to inspect Armor Class (AC), attack bonus and range. **d20 + ability modifier + proficiency** must meet or beat AC. A natural 1 misses and a natural 20 rolls the damage dice twice. Feint grants advantage: roll twice and keep the higher die. An adjacent enemy gives Bolt disadvantage: keep the lower die. The two cancel.
 
-![Even with advantage, a 2 and a 3 both fall short of the skeleton's AC](docs/strike.png)
+![A melee attack resolves against the enemy's Armor Class](docs/strike.png)
 
 Red diamonds mark paths that provoke an opportunity attack. Disengage to leave safely. Each foe attacks separately against your AC. After taking damage you roll a Constitution or Wisdom save against poison, daze or a hex.
 
@@ -53,7 +65,17 @@ Red diamonds mark paths that provoke an opportunity attack. Disengage to leave s
 
 At zero HP, roll death saves. A 10+ succeeds. A 1 counts as two failures, a 20 brings you back with 1 HP, and three failures end the run. In this solo adaptation, three successes let the lantern revive you with 1 HP.
 
-Select your portrait or press **I / Y** to see [your six abilities and equipment](docs/equipment.png). Equip collectible dice before initiative: Blood adds 2 damage at half health or below, Frost adds 1 AC, and Cursed adds 3 damage but costs 2 AC. After bells 3, 6 and 9 your hero levels up. See [rules, house rules and SRD 5.1 attribution](docs/design.md).
+Open **How to Play → Bestiary** for [enemy traits and tactics](docs/bestiary.png). A Bell Guard has AC 18 until wounded. Hit it with Firestorm first: even a successful save deals half damage and breaks its defense.
+
+## Build your hero
+
+Select your portrait or press **I / Y** to see [your six abilities and equipment](docs/equipment.png). Equip a die before initiative: Blood adds 2 damage at half health or below, Frost adds 1 AC, Cursed adds 3 damage but costs 2 AC, Gale adds 10 feet of movement and Dawn adds 3 to initiative and 1 to ability saves.
+
+Match a blade and mail from the same set for extra damage (Ash), armor (Oak), healing after victory (Tide) or a higher spell save DC (Star). After bells 3, 6, 9 and 12 choose a gift. Take Vigor for health, Precision for attack rolls or Sorcery for spells. You can pick the same gift more than once.
+
+![Choosing a gift at camp](docs/gifts.png)
+
+See [rules, house rules and SRD 5.1 attribution](docs/design.md).
 
 ## Default controls
 
@@ -73,7 +95,7 @@ Use **Settings → Controls** to rebind gameplay keys and gamepad buttons. Choos
 
 ## Soundtrack
 
-**Ferry Lights** plays during the story, menu and camp. **Ten Watches** plays in combat. Use **Settings → Soundtrack** to turn music off independently of sound effects. Both original tracks are included in `art/`. To render them again, run `python3 tools/score.py` with NumPy and FFmpeg (libvorbis) installed. Players do not need those tools.
+**Ferry Lights** plays in the menu and first chapter. **Roll Call** accompanies the Drowned City. **Ten Watches** plays in combat. Use **Settings → Soundtrack** to turn music off independently of sound effects. All three original tracks are included in `art/`. To render them again, run `python3 tools/score.py` with NumPy and FFmpeg (libvorbis) installed. Players do not need those tools.
 
 ## Build
 
@@ -96,7 +118,7 @@ dotnet run --project tests/Rules.csproj
 wine build/Duskroll/Duskroll.exe -- --smoke-test
 ```
 
-The first command checks profile parsing, 3,000 routes, combat rules and 1,000 seeded runs. The second opens a game window and checks controls, menus, movement, route selection, crafting, initiative, spell slots, tactics and equipping a die. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through the ending, casts as the unlocked Mage and exercises death saves.
+The first command checks profile parsing, 3,000 routes, combat rules, landmark decisions and 1,000 seeded runs covering both endings. The second opens a game window and checks controls, menus, movement, chimes, route selection, crafting, initiative, spell slots, tactics, the bestiary and equipping a die. It saves screenshots in Godot's `user://` directory, leaves player preferences alone and exits automatically. In a debug build, `godot -- --smoke-test` also plays through fifteen bells, casts as the unlocked Mage and exercises death saves.
 
 Add `--reduced-motion` after `--smoke-test` to play through with the steady combat camera.
 

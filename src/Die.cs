@@ -11,7 +11,8 @@ public partial class Battle
 	static readonly Vector2 DieCenter=V(720,393);
 	bool deathRoll;
 	string DieColor => game.EquippedDie switch {
-		Relic.Blood=>"d73859", Relic.Frost=>"39bcff", Relic.Cursed=>"d761ee", _=>"a365ff"
+		Relic.Blood=>"d73859", Relic.Frost=>"39bcff", Relic.Cursed=>"d761ee",
+		Relic.Gale=>"20ccae",Relic.Dawn=>"ff9050", _=>"a365ff"
 	};
 
 	void AdvanceRoll(float delta)
@@ -176,7 +177,7 @@ public partial class Battle
 			float y=662+12*pulse;
 			Panel(471,y-32,498,64,"17112cf2",Gold,26);
 			Label(game.RollResult,720,y,31,game.Hp==0?Red:Cream,true,452);
-			Label(deathRoll?"10+ succeeds   •   1 counts twice":$"{game.Die} + {game.Mod(Ability.Dex)} DEX = {game.Initiative}",720,135,27,Mint);
+			Label(deathRoll?"10+ succeeds   •   1 counts twice":$"{game.Die} + {game.InitiativeBonus} initiative = {game.Initiative}",720,135,27,Mint);
 		}
 	}
 

@@ -112,6 +112,7 @@ public partial class Battle
     // Anchor props to their roots so gusts move the canopy, not the ground.
     void Tree(int kind,Vector2 basePoint,float size,float wind,bool behind=false)
     {
+        kind=game.Land switch { Region.Orchard=>kind==2?1:2,Region.Glacier=>15+kind%2,Region.Deep=>17+kind,_=>kind };
         float sway=reducedMotion?0:.024f*S(clock*1.6+wind)+.009f*S(clock*3.1+wind*2);
         LocalSpace(basePoint,sway,Vector2.One);
         DrawTextureRectRegion(art["props"],new(-size/2,-size,size,size),new(64*kind,0,64,64),
