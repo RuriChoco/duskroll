@@ -355,6 +355,18 @@ public partial class Run
         Response+=$" • {outcome}";
         Record($"{ability} save {Save} {mod:+0;−0;+0} = {Save+mod} vs DC {dc} • {outcome}");
     }
+    // Preview the exact steps without moving the actor or consuming a roll.
+    public List<Cell> AdvancePath(Foe f)
+    {
+        if(Threat(f)) return [];
+        var route=Crossroads.Search(f.Place,Hero,Open,Columns*Rows);
+        int count=0;
+        while(count<route.Count && count<(f.Sprite=="moth"?5:3))
+            if(route[count++].Distance(Hero)<=f.Reach) break;
+        route.RemoveRange(count,route.Count-count);
+        return route;
+    }
+
     public void Respond()
     {
         if(Phase!=Phase.Reply) return;
@@ -397,12 +409,8 @@ public partial class Run
         }
         else
         {
-            var path=Crossroads.Search(f.Place,Hero,Open,Columns*Rows);
-            foreach(var next in path.Take(f.Sprite=="moth"?5:3))
-            {
-                if(Threat(f)) break;
-                f.Place=next;
-            }
+            var route=AdvancePath(f);
+            if(route.Count>0) f.Place=route[^1];
             Response=$"{f.Name} advances";
             Record(Response);
             // Keep this actor at the front for the attack animation if movement closed the gap.

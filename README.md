@@ -2,7 +2,7 @@
 
 A top-down tactical roguelite for Windows x64. Take the Knight or Ember Mage across four regions and up to fifteen procedurally generated crossings. Choose one landmark at each, then fight through a wave of enemies. Built in Godot 4.8 with C# and .NET 10.
 
-**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.7.0/Duskroll-v0.7.0-win-x64.zip)** · [Watch gameplay](https://github.com/RuriChoco/duskroll/releases/download/v0.7.0/Duskroll-v0.7.0-showdown.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
+**[Download the Windows preview](https://github.com/RuriChoco/duskroll/releases/download/v0.7.1/Duskroll-v0.7.1-win-x64.zip)** · [Watch combat in motion](https://github.com/RuriChoco/duskroll/releases/download/v0.7.1/Duskroll-v0.7.1-footwork.mp4) · [Original card demo](https://github.com/RuriChoco/duskroll/releases/tag/v0.2.0) · [Rules and probabilities](docs/design.md)
 
 ![Three forest paths, each leading to a different landmark](docs/crossroads.png)
 
@@ -73,7 +73,9 @@ Hover over a foe or cycle targets to inspect Armor Class (AC), enemy traits and 
 
 ![The Knight lands the final blow in slow motion](docs/finish.png)
 
-![A melee attack resolves against the enemy's Armor Class](docs/strike.png)
+Strike cycles through an overhead cut, a rising cut and a thrust. All three use the same attack roll and damage rules. Watch for the target to sidestep a miss or stagger on a hit. Enemies follow the same four-way paths you do, so you can see how they get around a rock or another fighter.
+
+![The Knight swings as a skeleton sidesteps a missed Strike](docs/strike.png)
 
 Red diamonds mark paths that provoke an opportunity attack. Disengage to leave safely. Each foe attacks separately against your AC. After taking damage you roll a Constitution or Wisdom save against poison, daze or a hex.
 

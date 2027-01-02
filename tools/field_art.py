@@ -64,17 +64,29 @@ def mask(name):
     return outlined()
 
 names=['knight','mage','goblin','skull','slime','bat','loot','king','thorn','seer','guard','moth','keeper']
-actors=Image.new('RGBA',(48*16,48*len(names)*2))
+# Combat inserts: ready, coil, high cut, low guard, full reach, follow-through,
+# landing and stagger. The last pair in each row is the glove pivot in Combat.cs.
+#          head  dip  rear lead  hem      glove
+poses = [(  0,   0,    16, 26,  39,    34, 28),
+         ( -3,   4,    12, 28,  42,    31, 25),
+         ( -2,   1,    12, 27,  37,    36, 15),
+         ( -2,   5,    11, 29,  40,    35, 36),
+         (  4,   1,     8, 32,  26,    42, 26),
+         (  5,   4,     9, 32,  30,    40, 35),
+         (  2,   3,    12, 30,  35,    38, 28),
+         ( -5,   1,    13, 30,  33,    28, 37)]
+actors=Image.new('RGBA',(48*(16+len(poses)),48*len(names)*2))
 for row,name in enumerate(names):
     head=mask(name) if row>=8 else Image.open(art/(name+'.png')).convert('RGBA')
     flying=name in ['slime','bat','moth']
     if not flying: head=head.crop((0,0,40,31))
     head=head.resize((31,31 if flying else 24),0)
     for back in range(2):
-        for column in range(16):
+        for column in range(16+len(poses)):
             start(48)
-            running=column>=8
-            frame=0 if running else column
+            running=8<=column<16
+            pose=poses[column-16] if column>=16 else None
+            frame=5 if pose else 0 if running else column
             gait=column%8
             # Columns 4–7 are wind-up, extension, brace and recoil. The combat
             # renderer rotates a separate sword or staff about the glove.
@@ -99,12 +111,29 @@ for row,name in enumerate(names):
                 # Split boots, cloak, belt, gauntlets and the weapon arm.
                 stance=[0,0,0,0,2,5,3,1][frame]
                 if running: stance=[4,2,0,-1,4,2,0,-1][gait]
-                for x,dy in [(16-stance,step),(26+stance,-step)]:
-                    if running: dy=min(0,dy*2)
+                boots=[(16-stance,step),(26+stance,-step)]
+                if pose:
+                    dx,bounce,rear,lead,hem,hx,hy=pose
+                    boots=[(rear, -3 if column==20 else 0),(lead,0)]
+                if running:
+                    # The far boot passes behind the planted foot on the return stride.
+                    boots=[(20+[9,4,0,-5,-10,-7,-1,6][i],[0,0,0,0,-1,-5,-7,-4][i])
+                           for i in (gait,(gait+4)%8)]
+                    bounce=[0,1,2,1][gait%4]
+                for leg,(x,dy) in enumerate(boots):
+                    if running or pose:
+                        line([(23,32),(x+3,38+dy)],'433458',6)
                     box(x,34+dy,6,8,'433458')
                     box(x-1,39+dy,8,4,K);box(x,39+dy,6,2,'945543')
-                    box(x,35+dy,6,3,armor)
-                poly([(15,21),(30,23),(35+step,39),(21,37),(3+step if running else 10+step,37 if running else 40)],'682849')
+                    box(x,35+dy,6,3,'474063' if running and leg==0 else armor)
+                if pose or running:
+                    tail=hem if pose else 29+step
+                    end=3 if running or tail<36 else 9
+                    poly([(19,21),(30,25),(26,36),(15,35),(end,tail),(end+3,tail-4),(end-1,tail-7)],'682849')
+                    line([(19,25),(12,tail-6),(end-1,tail-7)],trim,3)
+                    line([(17,29),(end+1,tail-1)],trim,2)
+                else:
+                    poly([(15,21),(30,23),(35+step,39),(21,37),(10+step,40)],'682849')
                 box(15,23+bounce,17,12,armor)
                 box(16,26+bounce,13,3,L if name=='knight' else trim)
                 box(15,32+bounce,17,3,'4b293b');box(22,32+bounce,4,3,G)
@@ -129,13 +158,20 @@ for row,name in enumerate(names):
                         poly([(34,27),(40,11+step),(43,8+step),(43,15+step),(38,29)],'879ccd')
                         line([(35,27),(42,10+step)],'f4faff',2)
                         line([(31,26),(41,30)],G,3)
-                if frame>=4:
+                if frame>=4 and not pose:
                     x,y=[(32,15),(41,27),(33,30),(30,36)][frame-4]
                     line([(29,28),(x,y)],'46335a',8);line([(29,27),(x,y)],armor,5)
                     blob(x,y,4,4,'95544a');box(x-2,y-2,5,2,W)
                 if not back:
-                    sprite.alpha_composite(head,(8+[0,0,0,0,-3,3,0,-4][frame],2+bounce+(3 if frame==6 else 0)))
+                    shift=dx if pose else [0,0,0,0,-3,3,0,-4][frame]
+                    sprite.alpha_composite(head,(8+shift,2+bounce+(3 if frame==6 else 0)))
                     line([(15,24+bounce),(22,27+bounce),(31,24+bounce)],trim,3)
+                    if pose:
+                        shoulder=(29+dx,27+bounce)
+                        line([shoulder,(hx,hy)],'382949',9)
+                        line([shoulder,(hx,hy)],armor,5)
+                        blob(hx,hy,4,4,'582b42');blob(hx,hy-1,3,3,'be7344')
+                        box(hx-2,hy-3,4,2,W)
                     if frame==6 and name!='mage':
                         blob(32,27,10,11,G);blob(32,27,8,9,'375a9c')
                         poly([(32,20),(37,26),(32,34),(27,26)],W)

@@ -231,10 +231,17 @@ public partial class Battle
                 while(path.Count>0 || walker!=Point(game.Hero)) await Frame();
                 await Press(Key.Key1);
                 await Press(Key.E);
+                while(animating && progress<.21f) await Frame();
+                if(!animating || Impact || !game.ActionReady) throw new Exception("Premature strike");
+                Capture("windup");
                 while(animating && progress<.5f) await Frame();
                 if(!animating || game.Accuracy==0 || game.Feinting || !game.Result.Contains("Adv"))
                     throw new Exception("Strike with advantage");
                 Capture("strike");
+                int remaining=game.Foes[target].Hp;
+                while(animating && progress<.79f) await Frame();
+                Capture("recovery");
+                if(game.Foes[target].Hp!=remaining) throw new Exception("Repeat contact");
                 await Resolve();
             }
             for(int step=0;step<60 && BattleActive;step++)
@@ -301,6 +308,7 @@ public partial class Battle
                 if(lesson!=-1) throw new Exception("Tutorial preference");
                 await Hover(0,0);
                 bool sawCast=false,sawFinish=false,sawWarning=false;
+                bool[] cuts=new bool[3];
                 int recordedCast=0,recordedFinish=0;
                 for(int step=0;step<1200;step++)
                 {
@@ -423,8 +431,14 @@ public partial class Battle
                     else if(game.InRange(0,index)) Cast(0,index);
                     else if(game.CanPlay(3) && game.InRange(3,index)) Cast(3,index);
                     else End();
+                    bool playCut=!replying && effect==0 && !cuts[strikePattern];
                     while(animating)
                     {
+                        if(!replying && effect==0 && !cuts[strikePattern] && progress>=Contact)
+                        {
+                            Capture($"cut{strikePattern}");
+                            cuts[strikePattern]=true;
+                        }
                         if(castArea!=null && progress>=.51f && recordedCast!=game.Round)
                         {
                             Capture($"technique{game.Round}");
@@ -437,7 +451,8 @@ public partial class Battle
                             recordedFinish=game.Round;
                             sawFinish=true;
                         }
-                        if(game.Guardian!=null && (game.Round==15 || (game.Turn==1 || game.Round==3) && !replying ||
+                        if(playCut ||
+                            game.Guardian!=null && (game.Round==15 || (game.Turn==1 || game.Round==3) && !replying ||
                             castArea!=null && game.Turn==2 || finisher)) await Frame();
                         else AdvanceMotion(2);
                     }

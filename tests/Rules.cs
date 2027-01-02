@@ -84,7 +84,12 @@ static (Run r,Scripted dice) Battle(bool mage=false, bool start=true)
     d.Set(10,10,9,14);
     r.Roll();
     Check(r.Initiative==11 && r.Acting==r.Foes[0],"DEX initiative, stable enemy tie");
+    var start=r.Foes[0].Place;
+    var path=r.AdvancePath(r.Foes[0]);
+    Check(r.Foes[0].Place==start && path.All(r.Open),"Preview a turn without moving");
+    Check(path.SequenceEqual(new Cell[]{new(5,2),new(5,3),new(4,3)}),"Follow the corner without a diagonal shortcut");
     r.Respond();
+    Check(r.Foes[0].Place==path[^1] && r.AdvancePath(r.Foes[0]).Count==0,"Stop in reach at predicted tile");
     Check(r.Acting==r.Foes[0] && r.Threat(r.Foes[0]),"Move then attack");
     d.Set(1,1);
     r.Respond();

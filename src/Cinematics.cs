@@ -145,8 +145,8 @@ public partial class Battle
             }
         }
         if(game.Taken>0) Sparks(hero,Red);
-        Label(game.EnemyMiss?"Escaped":game.Taken>0?$"−{game.Taken}":"Block",
-            hero.X,hero.Y+(origin.Y==0?65:-65)-After*16,31,game.Taken>0?Red:Mint,true);
+        CombatNumber(origin,game.EnemyMiss?"Escaped":game.Taken>0?$"−{game.Taken}":"Block",
+            31,game.Taken>0?Red:Mint);
     }
 
     void Signature(Vector2 p,float height,Color tint)
@@ -199,24 +199,19 @@ public partial class Battle
 
     void ImpactRays(Vector2 p)
     {
-        float t=After;
+        float t=Drift;
         var shade=C(arcBurst?"76fff8":replying?BossColor:Gold);
         float life=Mathf.Pow(1-t,2);
-        for(int j=0;j<24;j++)
+        for(int j=0;j<12;j++)
         {
             var d=Vector2.Right.Rotated(j*2.4f);
-            float r=45+t*(121+j%5*21);
+            float r=60+t*(104+j%5*16);
             var middle=p+d*r;
             var tip=middle+d*(20+j%7*13)*life;
             if(life<.01f) break;
             DrawLine(middle,tip,new Color(shade,life*.72f),1+j%3,true);
         }
-        DrawArc(p,57+t*133,0,Mathf.Tau,60,new Color(C(Cream),life*.65f),3,true);
-        if(!finisher && !critical) return;
-        var axis=V(1,-.36f).Normalized();
-        float length=life*620;
-        DrawLine(p-axis*length,p+axis*length,new Color(shade,life*.3f),17,true);
-        DrawLine(p-axis*length,p+axis*length,new Color(C(Cream),life),3,true);
+        DrawArc(p,57+t*133,0,Mathf.Tau,60,new Color(C(Cream),life*.36f),2,true);
     }
 
     void ActionFrame()
@@ -233,13 +228,5 @@ public partial class Battle
         string name=castArea!=null?game.Technique:finisher?"Final blow":critical?"Critical hit":"Arc burst";
         Label(name,720,h-41,34,hue,true);
         Label(Impact?(replying?game.Response:game.Result):game.Guardian!.Name,720,810-h+43,24,Cream,false,1110);
-        for(int i=0;i<2;i++)
-        for(int j=0;j<20;j++)
-        {
-            float x=(j*91+progress*450)%305,y=h+24+(j*67)%565;
-            var at=V(i==0?x:1440-x,y);
-            var dir=(V(720,405)-at).Normalized();
-            DrawLine(at,at+dir*(35+j%5*29)*t,new Color(C(hue),.34f*t),1+j%2,true);
-        }
     }
 }

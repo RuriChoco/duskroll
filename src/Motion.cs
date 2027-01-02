@@ -61,13 +61,13 @@ public partial class Battle
         var start=replying?AimPoint:hero;
         var end=replying?hero:AimPoint;
         float glide=Mathf.SmoothStep(.10f,.62f,progress);
-        float push=Spotlight?Mathf.SmoothStep(Contact,.58f,progress):0;
+        float push=Spotlight?Mathf.SmoothStep(0,.43f,Drift):0;
         var focus=start.Lerp(end,.35f+.26f*glide).Lerp(impactPoint,push*.72f);
         float ease=Mathf.SmoothStep(0,Contact,progress)*(1-Mathf.SmoothStep(.64f,1,progress));
-        float kick=Impact?Mathf.Pow(1-After,4)*ImpactStrength:0;
+        float kick=Impact?Mathf.Pow(1-Drift,4)*ImpactStrength:0;
         float baseZoom=castArea!=null?.13f:replying?.09f:effect==1?.08f:effect==2?.055f:.16f;
         float zoom=1+ease*(baseZoom+push*(finisher?.47f:.31f))+kick*.04f;
-        var offset=V(S(After*38),S(After*52+.8))*kick*4;
+        var offset=(end-start).Normalized()*S(Drift*21)*kick*5;
         var center=V(720,405);
         var pan=(center-focus)*ease*(.18f+.7f*push);
         var shift=focus*(1-zoom)+pan;

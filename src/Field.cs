@@ -11,10 +11,36 @@ public partial class Battle
     readonly HashSet<Cell> reachable=new();
     readonly HashSet<Cell> risky=new();
     (Cell pos,int steps,int turn,int living,bool disengaged) reachKey;
-    readonly Cell[] starts=new Cell[3];
-    void BeginEnemyMove()
+    Foe? mover;
+    Cell departure;
+    List<Cell> routeSteps=[];
+    void BeginEnemyMove(Foe? enemy)
     {
-        for(int i=0;i<game.Foes.Length;i++) starts[i]=game.Foes[i].Place;
+        mover=enemy;
+        if(enemy==null) return;
+        departure=enemy.Place;
+        routeSteps=castArea==null?game.AdvancePath(enemy):[];
+    }
+    Vector2 Footwork(Foe f,out float stride,out int face,out bool back)
+    {
+        face=f.Place.X>game.Hero.X?-1:1;
+        back=false;
+        stride=0;
+        if(!animating || !replying || f!=mover) return Point(f.Place);
+        if(routeSteps.Count==0)
+        {
+            // An archer releases the shot, then steps away from a possible riposte.
+            stride=Mathf.SmoothStep(.34f,.95f,After);
+            return Point(departure).Lerp(Point(f.Place),stride);
+        }
+        float t=Mathf.Lerp(progress,Mathf.SmoothStep(0,1,progress),.35f);
+        stride=t*routeSteps.Count;
+        int i=Math.Min((int)stride,routeSteps.Count-1);
+        var a=i==0?departure:routeSteps[i-1];
+        var b=routeSteps[i];
+        if(a.X!=b.X) face=Math.Sign(b.X-a.X);
+        back=b.Y<a.Y && f.Sprite is not ("bat" or "moth" or "slime");
+        return Point(a).Lerp(Point(b),stride-i);
     }
     Vector2 walker;
     Cell origin;
@@ -197,7 +223,11 @@ public partial class Battle
             bounce=13+6*S(clock*5);
             frame=8+(int)(clock*18)%8;
         }
-        if(name=="slime") stretch+=S(clock*4.3+pos.X)*.08f;
+        if(name=="slime")
+        {
+            stretch+=walk?.28f*step-.15f:S(clock*4.3+pos.X)*.08f;
+            if(walk) bounce=step*24;
+        }
         if(reducedMotion) { stretch=lean=0;bounce*=.35f; }
         LocalSpace(pos,0,V(1,.36f));
         Dot(0,0,size*.35f-bounce*.34f,"090c24a0");
@@ -396,7 +426,9 @@ public partial class Battle
             for(int i=0;i<game.Foes.Length;i++)
             {
                 var f=game.Foes[i];
-                if(f.Place.Y!=y) continue;
+                var at=Footwork(f,out float stride,out int face,out bool back);
+                if(Mathf.RoundToInt(at.Y)!=y) continue;
+                var move=Grid(at);
                 var p=Grid(Point(f.Place));
                 bool hurt=animating && Impact && (replying ? game.CounterTarget==f && game.CounterDamage>0 :
                     effect!=2 && game.DamageAt(f.Place)>0);
@@ -406,16 +438,22 @@ public partial class Battle
                 if(hover) inspected=i;
                 bool mark=!Busy && target==i && game.Phase==Phase.Play;
                 if(hover || mark) CornersAt(p,hover?Cream:Gold);
-                var start=animating && replying && Impact?Grid(Point(starts[i])):p;
-                float advance=Mathf.SmoothStep(.02f,.91f,After);
-                var move=start.Lerp(p,advance);
-                bool walking=start!=p && advance<1;
-                if(hurt || animating && replying && attackers.Contains(f)) FoeMotion(f,move+V(0,25),hurt);
-                else Actor(f.Sprite,move+V(0,25),walking,false,f.Place.X>game.Hero.X?-1:1,
-                    f.Sprite is "king" or "keeper" || i==1 && game.Round%3==0?105:82,advance*2);
+                bool walking=animating && replying && f==mover && routeSteps.Count>0;
+                bool dodge=animating && Impact && !replying && effect is 0 or 3 && victimIndex==i && game.DamageRoll==0;
+                if(dodge)
+                {
+                    var dir=(move-Grid(walker)).Normalized();
+                    float evade=Mathf.SmoothStep(0,.19f,After)*(1-Mathf.SmoothStep(.29f,.86f,After));
+                    var aside=move+(dir*17+dir.Orthogonal()*29)*evade*(reducedMotion?.2f:1);
+                    Actor(f.Sprite,aside+V(0,25),false,false,face,f==game.Guardian?105:82);
+                }
+                else if(hurt || animating && replying && attackers.Contains(f)) FoeMotion(f,move+V(0,25),hurt);
+                else Actor(f.Sprite,move+V(0,25),walking,back,face,
+                    f.Sprite is "king" or "keeper" || i==1 && game.Round%3==0?105:82,stride);
                 if(!f.Alive) continue;
                 p=move;
                 if(f.Enraged) Embers(p,14,Red);
+                if(animating && (replying?attackers.Contains(f):struck.Contains(f.Place))) continue;
                 if(game.Marked==f)
                 {
                     float r=reducedMotion?12:12+2*S(clock*5);
