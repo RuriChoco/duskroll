@@ -9,7 +9,7 @@ public partial class Battle
 	const float RollDuration=1.7f, Landing=.84f, ReturnTime=.24f;
 	static readonly Vector2 DieHome=V(1209,732);
 	static readonly Vector2 DieCenter=V(720,393);
-	bool retry;
+	bool deathRoll;
 	string DieColor => game.EquippedDie switch {
 		Relic.Blood=>"d73859", Relic.Frost=>"39bcff", Relic.Cursed=>"d761ee", _=>"a365ff"
 	};
@@ -22,7 +22,7 @@ public partial class Battle
 		// Resolve exactly once, just before the last rotation reveals the top face.
 		if(before<Landing-.13f && now>=Landing-.13f)
 		{
-			if(retry) game.Reroll(); else game.Roll();
+			game.Roll();
 			NextTarget(0);
 			if(lesson>=0) lesson=2;
 		}
@@ -170,17 +170,13 @@ public partial class Battle
 			}
 		}
 		RollingDie(pos,radius,spin,pulse,time<Landing-.13f?0:game.Die);
-		if(travel>.92f) Label(retry?"Push your luck":game.Turn==1?"Initiative":"Turn roll",720,89,28,Gold,true);
+		if(travel>.92f) Label(deathRoll?"Death save":"Initiative",720,89,28,Gold,true);
 		if(impact>0 && rolling>ReturnTime)
 		{
 			float y=662+12*pulse;
-			bool initiative=!retry && game.Turn==1;
-			string outcome=initiative ? (game.Ambush?"Enemies act first":"You act first") : game.EffectText;
 			Panel(471,y-32,498,64,"17112cf2",Gold,26);
-			Label(outcome,720,y,31,initiative?(game.Ambush?Red:Cream):EffectColor,initiative,452);
-			if(initiative) Label(game.EffectText,720,135,27,EffectColor);
-			if(retry) Label(game.Rerolls==1?"−1 mana":$"−{Run.BloodCost} HP",720,135,26,game.Rerolls==1?Blue:Red);
-			if(game.Cursed) Label("Cursed: Guard locked",720,y+53,23,Red);
+			Label(game.RollResult,720,y,31,game.Hp==0?Red:Cream,true,452);
+			Label(deathRoll?"10+ succeeds   •   1 counts twice":$"{game.Die} + {game.Mod(Ability.Dex)} DEX = {game.Initiative}",720,135,27,Mint);
 		}
 	}
 

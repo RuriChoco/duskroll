@@ -79,8 +79,8 @@ public partial class Battle
 
     static string Forecast(Weather sky) => sky switch {
         Weather.Rain=>"Rain   •   Bolt +3, Firestorm −2",
-        Weather.Frost=>"Frost   •   Guard +4",
-        Weather.Storm=>"Storm   •   Strike +2, Guard −2",
+        Weather.Frost=>"Frost   •   Guard +2",
+        Weather.Storm=>"Storm   •   Strike +2, Guard −1",
         _=>"Sunny   •   Firestorm +2"
     };
 
@@ -97,12 +97,10 @@ public partial class Battle
         Panel(66,30,242,65,Glass,hot?Gold:Brass,16);
         const int x=104,w=191;
         float filled=w*game.Hp/(float)game.MaxHp;
-        float atRisk=Exploring?0:Math.Min(filled,w*game.Incoming/(float)game.MaxHp);
         Box(x,39,w,23,"481e34");
         if(!reducedMotion && healthTrail>game.Hp) Box(x,39,w*healthTrail/game.MaxHp,23,"ffdfad");
         Box(x,39,filled,23,"c53955");
         Box(x,39,filled,4,"f96975");
-        if(atRisk>0) Box(x+filled-atRisk,39,atRisk,23,"f59255");
         Label($"{game.Hp} / {game.MaxHp} HP",201,50,19);
         if(Exploring)
         {
@@ -113,14 +111,10 @@ public partial class Battle
         }
         else
         {
-            Text($"Mana {game.Mana}",119,78,20,Blue);
-            Text($"Steps {game.Steps}",212,78,20,Mint);
-            int block=game.Block+game.Armor;
-            if(game.Incoming>0 || block>0)
-            {
-                string danger=game.Incoming>0?$"At risk: {game.Incoming} HP":"Safe";
-                Caption(block>0?$"{block} block   •   {danger}":danger,122,game.Incoming>0?Red:Mint,170);
-            }
+            Text($"AC {game.AC}",115,78,19,Blue);
+            Text($"{game.Steps*5} ft",170,78,19,Mint);
+            Text($"Slots {game.Slots}",230,78,18,Gold);
+            if(game.Block>0) Caption($"+{game.Block} temporary HP",122,Blue,176);
         }
         Medallion(66,62,40,hot,"302442");
         Sprite(game.Mage?"mage":"knight",66,61,66);
@@ -199,9 +193,14 @@ public partial class Battle
         else if(lesson>=0) Tutorial();
     }
 
-    static string Aim(int i) => i switch {0=>"Adjacent",1=>"All within 4 tiles",2=>"Block",_=>"7 tiles"};
-    string SkillDice(int i) => $"d{Run.Sides(i)}{game.Value(i):+0;−0;+0}";
-    string SkillDetail(int i) => $"{Run.Card(i)}   •   {SkillDice(i)}   •   {Aim(i)}";
+    static string Aim(int i) => i switch {0=>"5 ft",1=>"20 ft • 1 slot",2=>"Bonus",_=>"35 ft"};
+    string SkillDice(int i) => $"{game.Count(i)}d{game.Sides(i)}{game.Value(i):+0;−0;+0}";
+    string SkillDetail(int i)
+    {
+        string check=i switch {1=>$"DEX DC {game.SpellDC} • half on save",2=>"Temporary HP",
+            _=>$"+{game.AttackBonus(i)} vs AC"+(game.Feinting==game.Disadvantage(i)?"":game.Feinting?" • Advantage":" • Disadvantage")};
+        return $"{Run.Card(i)}   •   {check}   •   {SkillDice(i)}   •   {Aim(i)}";
+    }
 
     static readonly string[] CardSky=["3b507a","762c3c","21486a","4d3074"];
     static readonly string[] CardLight=["ffd981","ff7536","5edaff","c589ff"];
@@ -312,9 +311,8 @@ public partial class Battle
         Label(Run.Card(i),-inset,divider+15,19,selected?"32192a":ready?Cream:Pale,false,86-inset*2);
         if(t>.85f)
         {
-            string stat=i==2?"block":"damage";
-            Label($"{SkillDice(i)} {stat}",0,112,14,selected?"32192a":Gold,false,88);
-            Label(i==2?(game.Cursed?"Cursed":"Once per turn"):Aim(i),0,127,14,selected?"32192a":Pale,false,88);
+            Label($"{SkillDice(i)} {(i==2?"temp HP":"dmg")}",0,112,14,selected?"32192a":Gold,false,88);
+            Label(Aim(i),0,127,14,selected?"32192a":Pale,false,88);
         }
         Line(-45,6,45,6,edge);
         Diamond(0,divider,5,edge);
@@ -327,27 +325,21 @@ public partial class Battle
         Dot(cost,17,15,Ink);
         Dot(cost,17,13,ready?Blue:Rim);
         Dot(cost,17,11,ready?"2456a0":"30334c");
-        Label($"{Run.Cost(i)}",cost,17,18);
+        Label(i==2?"B":"A",cost,17,18);
         DrawSetTransform(Vector2.Zero);
     }
 
-    string EffectColor => game.Effect switch {
-        TurnEffect.Weakened or TurnEffect.Slowed => Red,
-        TurnEffect.Empowered => Gold,
-        _ => Mint
-    };
-
     void CheckBanner()
     {
-        bool guard=!replying && effect==2;
-        string title=replying?(attackers.Length==0?"Enemies advance":"Defense"):Run.Card(effect);
-        int result=replying?game.Defense:game.Accuracy;
+        bool noCheck=!replying && effect is 1 or 2;
+        string title=replying?(attackers.Length==0?"Enemy movement":$"{attackers[0].Name} attacks"):Run.Card(effect);
+        int result=replying?game.EnemyRoll:game.Accuracy;
         string text=Impact?(replying?game.Response:game.Result):title;
-        string color=replying?Red:guard?Blue:Gold;
+        string color=replying?Red:effect==2?Blue:Gold;
         float w=Math.Clamp(body.GetStringSize(text,fontSize:23).X+134,240,690);
         Panel(720-w/2,90,w,55,Glass,color,18);
         Label(text,753,117,23,Cream,false,w-111);
-        if(guard || replying && attackers.Length==0) Icon(guard?2:0,759-w/2,117,43);
+        if(noCheck || replying && attackers.Length==0) Icon(noCheck?effect:0,759-w/2,117,43);
         else RollingDie(V(757-w/2,117),41,Mathf.Pow(Math.Max(0,1-progress/Contact),2)*8,0,Impact?result:0);
     }
 
@@ -361,34 +353,39 @@ public partial class Battle
         Panel(1196,701,205,62,turn?"ffdb82":"efb351","fff0b4",22);
         if(rolling<=0) FieldDie(DieHome.X,DieHome.Y,turn);
         else Dot(DieHome.X,DieHome.Y,42,Ink);
-        Label(rolling>0?"Rolling…":animating?(replying?"Enemies":Run.Card(effect)):roll?(game.Turn==1?"Initiative":"Roll"):"End turn",1317,722,21,"32192a",true,134);
+        Label(rolling>0?"Rolling…":animating?(replying?"Enemies":Run.Card(effect)):roll?(game.Hp==0?"Death save":"Initiative"):"End turn",1317,722,21,"32192a",true,134);
         Label(KeyName(roll || rolling>0?13:5),1317,746,17,"32192a",false,129);
         if(rolling>0) return;
         if(animating) { CheckBanner();return; }
-        if(game.CanReroll)
+        if(!roll)
         {
-            string price=game.Rerolls==0?"1 mana":$"{Run.BloodCost} HP";
             bool hot=Hot(42,702,298,64,Roll);
             Panel(42,702,298,64,hot?Dim:Glass,hot?Cream:Brass,20);
-            RollingDie(V(80,734),38,0,0,game.Die);
-            Label($"Reroll  •  {price}",209,722,21,game.Rerolls==0?Blue:Red,true);
-            Label($"{game.EquippedDie} die   /   {KeyName(13)}",209,747,18,Pale,false,216);
+            Label($"Tactics & log   •   {KeyName(13)}",191,721,20,Gold,true,267);
+            void Resource(float x,string name,bool available,string color)
+            {
+                Diamond(x,747,5,available?color:Rim);
+                Text(name,x+10,747,18,available?Cream:"a39cae");
+            }
+            Resource(64,game.ExtraStrike?"Strike":"Action",game.ActionReady || game.ExtraStrike,Gold);
+            Resource(148,"Bonus",game.BonusReady,Blue);
+            Resource(229,"Reaction",game.Reaction,Mint);
         }
-        if(game.Cursed) Caption("Cursed: Guard locked",151,Red,1260,315);
-        if(game.Status!=Affliction.None) Caption(game.Condition,105,Red,forecast?956:1260,282);
-        if(game.Effect!=TurnEffect.None) Caption(game.EffectText,658,EffectColor,1278,295);
+        if(game.Status!=Affliction.None) Caption(game.Condition,131,Red,1260,282);
         bool raised=hoveredCard>=0 || Array.Exists(lift,t=>t>0);
         float cx=raised?270:720,cy=raised?657:643;
-        if(noticeTime>0) Caption(notice,cy,Gold,cx,490);
-        else if(game.Response.Length>0 && (roll || game.Ambush || game.Result.Length==0)) Caption(game.Response,cy,Mint,cx,raised?490:660);
-        else if(game.Result.Length>0 && (flash>-3 || turn)) Caption(game.Result,cy,Gold,cx,490);
-        else if(roll) Caption(game.Turn==1?"Roll 8+ to act first":$"Roll for your turn   •   {game.EquippedDie} die",cy,Gold,cx,490);
-        else if(!roll && usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
+        if(roll && game.Hp==0) Caption($"Death saves   •   {game.Successes} successes   /   {game.Failures} failures   •   Roll 10+",cy,Red,cx,490);
+        else if(noticeTime>0) Caption(notice,cy,Gold,cx,490);
+        else if(hoveredCard>=0) Caption(SkillDetail(hoveredCard),cy,Cream,cx,490);
+        else if(roll) Caption($"Roll initiative   •   d20 + {game.Mod(Ability.Dex)} DEX",cy,Gold,cx,490);
+        else if(game.Result.Length>0) Caption(game.Result,cy,Gold,cx,raised?490:670);
+        else if(game.Response.Length>0 && flash>-3) Caption(game.Response,cy,Mint,cx,raised?490:660);
+        else if(usingPad && !raised) Caption($"{KeyName(10)}  Target     {KeyName(4)}  Attack",643,Cream);
         if(forecast) return;
         if(inspected>=0 || (inspectTime>0 && !roll))
         {
             var f=game.Foes[inspected>=0?inspected:target];
-            Caption($"{f.Name}   •   Attack {game.EnemyPower(f)}   •   Range {f.Reach}   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
+            Caption($"{f.Name}   •   AC {f.AC}   •   +{f.Attack} to hit   •   {f.Reach*5} ft   •   {(game.Threat(f)?"Attacking":"Advancing")}",101,Cream);
         }
         else if(lesson>=0) Tutorial();
     }

@@ -70,7 +70,8 @@ public partial class Battle
         Sprite("logo",720,315-bounce,92);
         Label(game.Reward,720,378,24,Gold);
         Label(game.Find,720,418,22,Blue,false,792);
-        Label($"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,458,22,Mint);
+        Label(game.Round%3==0?$"Level {game.Level+1} at the next crossing   •   {game.Hp} / {game.MaxHp} HP":
+            $"You rest by the river.   HP {game.Hp} / {game.MaxHp}",720,458,22,Mint);
         string tip = game.Round switch {
             1 => "A bell tolls across the water. The ferryman lights a lantern.",
             3 => "The Ember Mage joins the crossing. Choose her on your next run.",
@@ -86,7 +87,7 @@ public partial class Battle
     {
         Button(570,y,242,58,"Knight",()=>Start(false),true);
         Button(870,y,242,58,unlocked ? "Ember Mage" : "Mage locked",()=>Start(true),false,unlocked);
-        Label(unlocked ? "Mage: 52 HP and +2 spell damage.    Knight: 65 HP." : "Clear round 3 to unlock the Ember Mage.",720,y+66,20,Pale);
+        Label(unlocked ? "Knight: 40 HP, AC 16, 1 slot.    Mage: 30 HP, AC 15, 2 slots." : "Clear round 3 to unlock the Ember Mage.",720,y+66,20,Pale);
     }
     void Result()
     {
@@ -98,6 +99,33 @@ public partial class Battle
     }
     void Overlay()
     {
+        if(sheet==Sheet.Tactics)
+        {
+            Window("Tactics & combat log",950,744);
+            Label("Choose a maneuver or review your last nine rolls and actions.",720,154,21,Pale);
+            void Maneuver(Tactic tactic,int x,string hint)
+            {
+                Button(x,215,195,52,tactic.ToString(),()=>{
+                    game.Use(tactic);
+                    noticeTime=0;
+                    Back();
+                },false,game.CanUse(tactic));
+                Label(tactic==Tactic.Feint?"Bonus action":"Action",x,267,18,tactic==Tactic.Feint?Blue:Gold);
+                Label(hint,x,292,18,Cream,false,205);
+            }
+            Maneuver(Tactic.Feint,405,"Next attack: advantage");
+            Maneuver(Tactic.Dodge,615,"Foes roll at disadvantage");
+            Maneuver(Tactic.Dash,825,$"Move {game.Speed*5} ft farther");
+            Maneuver(Tactic.Disengage,1035,"Avoid opportunity attacks");
+            Rule(720,323,827,Brass);
+            int row=0;
+            foreach(var line in game.Log)
+            {
+                Text(line,313,357+row*34,21,row%2==0?Cream:Pale,false,false,817);
+                row++;
+            }
+            Button(720,707,192,54,"Back",Back,true);
+        }
         if(sheet==Sheet.Routes) RouteChart();
         if(sheet==Sheet.Controls) BindingsMenu();
         if(sheet==Sheet.Settings) Options();
@@ -127,19 +155,19 @@ public partial class Battle
         }
         if(sheet==Sheet.Gear)
         {
-            Window("Equipment",840,766);
-            Label($"{game.Gold} gold     •     {game.Runes} runes",720,144,21,Gold);
+            Window($"{(game.Mage?"Ember Mage":"Knight")}   •   Level {game.Level}",880,766);
+            Label($"AC {game.AC}    •    Proficiency +{game.Proficiency}    •    Spell DC {game.SpellDC}    •    {game.Gold} gold    •    {game.Runes} runes",720,139,21,Gold);
             for(int i=0;i<2;i++)
             {
                 int y=199+75*i;
                 var item=game.Equipped[i];
                 Sprite(i==0?"strike":"guard",420,y,72);
-                Text(item?.Name ?? (i==0 ? "No blade" : "No mail"),480,y-17,23,Cream,true);
-                Text(item?.Effect ?? "Visit a trader on the trail.",480,y+17,21,Pale);
+                Text(item?.Name ?? (i==0 ? game.Mage?"Staff":"Longsword" : game.Mage?"Arcane ward":"Chain mail"),480,y-17,23,Cream,true);
+                Text(item?.Effect ?? (i==0?$"Strike • {SkillDice(0)}":$"Base AC {(game.Mage?15:16)}"),480,y+17,21,Pale);
             }
-            Label("Two Ash pieces: +1 to attacks.    Two Oak pieces: +3 armor.",720,330,21,Gold);
+            Label("Two Ash pieces: +1 damage.    Two Oak pieces: +1 AC.",720,330,21,Gold);
             if(game.Matching) Label($"{game.Equipped[0]?.Set} set bonus active!",720,357,20,Mint);
-            bool choose=game.Phase is Phase.Travel or Phase.Roll;
+            bool choose=game.CanEquip;
             for(int i=0;i<game.Dice.Count;i++)
             {
                 var die=game.Dice[i];
@@ -147,14 +175,15 @@ public partial class Battle
                 Button(x,408,168,48,$"{die} die",()=>game.EquipDie(die),die==game.EquippedDie,choose,18);
             }
             Label($"{game.EquippedDie}: {Run.Perk(game.EquippedDie)}",720,462,22,Mint);
-            Label(choose?"Select a die before rolling. Find more after battles.":"Die locked until the next turn.",720,493,19,Pale);
-            if(BattleActive)
+            Label(choose?"Choose a die before initiative. All faces have equal odds.":"Die locked for this encounter.",720,493,19,Pale);
+            foreach(var stat in Enum.GetValues<Ability>())
             {
-                Label(Forecast(game.Sky),720,538,21,Blue);
-                for(int i=0;i<4;i++)
-                    Label(SkillDetail(i),720,572+i*31,20,Cream);
+                int x=405+126*(int)stat;
+                Label($"{stat.ToString().ToUpperInvariant()} {game.Score(stat)}",x,537,20,Gold);
+                Label($"{game.Mod(stat):+0;−0;+0}   Save {game.SaveBonus(stat):+0;−0;+0}",x,562,18,Cream);
             }
-            else Label("Visit the forge to improve a skill for this run.",720,580,21,Pale);
+            Label($"Strike +{game.AttackBonus(0)} vs AC   •   Bolt +{game.AttackBonus(3)} vs AC   •   {game.MaxSlots} spell slot{(game.Mage?"s":"")} per battle",720,610,21,Mint);
+            Label(BattleActive?Forecast(game.Sky):"Level up after bells 3, 6 and 9. Forge runes into stronger cards.",720,646,20,Pale);
             Button(720,724,200,54,"Back",Back,true);
         }
         if(sheet==Sheet.Guide)
@@ -163,18 +192,18 @@ public partial class Battle
             (string title,string note)[] tips=[
                 ("The crossing","Walk to a landmark and interact. M shows routes. Move at most one lane per bell."),
                 ("Travel","Trader: buy gear. Forge: improve skills. Other crossings offer risks or rewards."),
-                ("Movement","Use WASD, click mint dots or use the left stick. Check Steps beside your portrait."),
-                ("Initiative","4 mana per turn. Roll 8+ to act first in a wave. A 1 locks Guard for the turn."),
-                ("This turn","1–2: −2 damage. 3–5: −1 step. 16–19: −1 attack per foe. 20: +2 damage."),
-                ("Tactics","6–9: +1 step but −2 Guard. 10–15: Bolt deals +2 damage until you move."),
-                ("Reroll","Before moving or playing a card, reroll for 1 mana, then 4 HP. Curses stay."),
-                ("Attacks","4+ hits. A 20 (1% chance) doubles the damage die. Guard rolls d4 without a hit check."),
-                ("Targeting","Click an enemy or cycle targets. Strike and Bolt need a target. Range includes diagonals."),
-                ("Defense","Orange HP is at risk. Roll 10+ to parry 2, 16+ to dodge or 20 to counter for 5."),
-                ("Saves","After a hit, roll 9+ to resist poison, a hex or a daze. Conditions last one turn."),
-                ("Weather","Sun: +2 fire. Rain: −2 fire, +3 Bolt. Frost: +4 Guard. Storm: +2 Strike, −2 Guard."),
-                ("New heroes","Survive ten waves to rescue Mira. Clearing three unlocks the Ember Mage."),
-                ("Luck","Find gold, runes or dice after battle. Equip a die from your portrait before rolling.")
+                ("Initiative","Everyone rolls d20 + DEX once. Highest acts first. You win ties."),
+                ("Each turn","Move up to 30 ft in 5 ft steps. Use one action (A) and one bonus (B), then End turn."),
+                ("Attack","Strike or Bolt: d20 + ability + proficiency vs Armor Class. A tie hits. A 1 misses."),
+                ("Critical hit","A natural 20 hits and rolls the damage dice twice. All d20 faces have a 5% chance."),
+                ("Firestorm","Spend one slot. Enemies within 20 ft each make a DEX save for half damage."),
+                ("Bonus","Guard grants temporary HP. Feint gives advantage on your next attack this turn."),
+                ("Two dice","Advantage takes the higher d20. Disadvantage takes the lower. They cancel."),
+                ("Position","An adjacent foe gives Bolt disadvantage. Red diamonds warn of a risky retreat."),
+                ("Reaction","Leaving melee reach provokes a free strike. Disengage prevents this for the turn."),
+                ("Tactics",$"{KeyName(13)} opens the combat log, Feint, Dodge, Dash and Disengage after initiative."),
+                ("Death saves","At 0 HP, roll 10+ three times to rise. Three failures end the run. A 1 fails twice."),
+                ("Progression","Clear bell 3 to unlock the Mage. Open your portrait for ability scores and relics.")
             ];
             for(int i=0;i<tips.Length;i++)
             {

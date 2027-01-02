@@ -7,7 +7,7 @@ namespace Duskroll;
 
 public partial class Battle : Node2D
 {
-	enum Sheet { None, Guide, Gear, Pause, Restart, Settings, Leave, Controls, Routes }
+	enum Sheet { None, Guide, Gear, Pause, Restart, Settings, Leave, Controls, Routes, Tactics }
 	enum Stage { Loading, Menu, Story, Playing, Epilogue }
 	Sheet sheet;
 	Stage stage = Stage.Loading;
@@ -24,7 +24,7 @@ public partial class Battle : Node2D
 	readonly AudioStreamPlayer audio = new();
 	readonly AudioStreamPlayer bell = new();
 	Font body = null!, title = null!;
-	bool BattleActive => animating || game.Phase is Phase.Roll or Phase.Play or Phase.Reply;
+	bool BattleActive => Busy || game.Phase is Phase.Roll or Phase.Play or Phase.Reply;
 	bool Busy => rolling>0 || animating;
 	bool CanInteract => stage == Stage.Playing && sheet == Sheet.None && !Busy;
 	const string Profile = "user://profile.cfg";
@@ -105,15 +105,25 @@ public partial class Battle : Node2D
 	}
 	void Roll()
 	{
-		if (!CanInteract || game.Phase!=Phase.Roll && !game.CanReroll) return;
-		retry=game.CanReroll;
+		if(!CanInteract) return;
+		if(game.Phase==Phase.Play)
+		{
+			path.Clear();
+			sheet=Sheet.Tactics;
+			focus=0;
+			buttons.Clear();
+			return;
+		}
+		if(game.Phase!=Phase.Roll) return;
+		deathRoll=game.Hp==0;
 		rolling = RollDuration;
 		noticeTime=0;
 		Sound(160);
 	}
 	void Cast(int card, int victim = -1)
 	{
-		if (!CanInteract || !game.CanPlay(card)) return;
+		if(!CanInteract) return;
+		if(!game.CanPlay(card)) { Notice(Unavailable(card));return; }
 		if (card is 0 or 3 && !game.InRange(card,victim)) { Notice("Out of range. Move closer or use Bolt."); return; }
 		struck.Clear();
 		if(card==1)

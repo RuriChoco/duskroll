@@ -8,7 +8,7 @@ namespace Duskroll;
 public partial class Battle
 {
     static readonly string[] Actions=["Up","Right","Down","Left","Interact / attack","End turn",
-        "Strike","Firestorm","Guard","Bolt","Next target","Equipment","Skip guide","Roll die"];
+        "Strike","Firestorm","Guard","Bolt","Next target","Equipment","Skip guide","Roll / tactics"];
     static readonly Key[] Defaults=[Key.W,Key.D,Key.S,Key.A,Key.E,Key.Enter,
         Key.Key1,Key.Key2,Key.Key3,Key.Key4,Key.Tab,Key.I,Key.T,Key.Space];
     static readonly JoyButton[] PadDefaults=[JoyButton.A,JoyButton.RightShoulder,JoyButton.DpadLeft,

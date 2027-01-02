@@ -1,41 +1,75 @@
 # Vale Expedition: rules and probabilities
 
+Duskroll adapts the 2014 fifth-edition combat rules for a solo, ten-encounter roguelite. The heroes, abilities, monsters, equipment, rest schedule and recovery at zero HP are specific to the Vale.
+
 ## Planning the crossing
 
-Each run generates ten forest maps in advance. The route chart reveals all landmarks and their weather. Moving to the center lane keeps all three lanes open at the next bell. Choosing an outside lane closes the opposite lane for one bell. Walking to a landmark lets you inspect it; visiting commits you to that path.
-
-Each map has a trader, a forge and one of three other destinations. The generator scatters trees and boulders, then cuts three trails through the forest and builds bridges over the river. The first center trail is always sunny.
+The route chart reveals ten procedurally generated crossings. Follow trails and bridges to inspect a landmark. Visiting commits you to its weather and lane. You can move at most one lane over at the next bell. The first center trail is always sunny.
 
 | Landmark | Effect before battle |
 | --- | --- |
-| Trader | Buy a blade, mail or an 18 HP potion. Gear replaces whatever is in its slot. |
-| Forge | Spend one rune for a 75% chance to add 1 power to a skill for the rest of the run. |
+| Trader | Buy a blade, mail or an 18 HP potion. Gear replaces the upgrade in its slot. |
+| Forge | Spend a rune for a 75% chance to add 1 damage or 1 temporary HP to a card for the run. |
 | Shrine | Recover up to 22 HP. |
-| Treasure | Collect 18–40 gold and one rune. |
+| Treasure | Collect 18–40 gold and a rune. |
 | Ruins | Fight a Gatekeeper in the first enemy slot for double base gold. |
 
-## Battle
+## Heroes
 
-The Knight starts with 65 HP. Clearing wave three unlocks the Ember Mage for future runs. She has 52 HP and gets +2 to Firestorm and Bolt. Both heroes start with 35 gold and a rune.
+| Hero | STR | DEX | CON | INT | WIS | CHA | Starting HP / AC | Proficient saves |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Knight | 16 | 12 | 16 | 12 | 10 | 8 | 40 / 16 | STR, CON |
+| Ember Mage | 8 | 14 | 14 | 16 | 13 | 10 | 30 / 15 | INT, WIS |
 
-Initiative, turn effects, attack, defense, saves and luck use the same d20 weights. Each individual face from 1–3 has a 7% chance, 4–7 has 6%, 8–15 has 5%, 16–17 has 4%, 18–19 has 3%, and 20 has 1%. The sum is 100%. Damage and block dice remain uniform.
+Both start at level 3 with 35 gold and one rune. Each ability modifier is `(score − 10) / 2`, rounded down. After bells 3, 6 and 9, gain a level and 8 HP as Knight or 6 HP as Mage. At level 4 the Knight gains 2 STR and the Mage gains 2 INT. At level 5 proficiency increases from +2 to +3, Bolt gains a second damage die and the Knight can Strike twice with one Attack action.
 
-Each turn starts with four mana and three base steps. On the first turn of each battle, roll 8+ (55%) to act first. Otherwise enemies take an opening action. The same die also sets the turn effect. A reroll is available before the first move or card. Pay one mana to replace the effect, then optionally pay four HP to replace it once more. You cannot spend your last HP. Initiative is settled once. Rolling 1 locks Guard for the turn, even on a discarded roll.
+## Combat
 
-On 1–2, Weakened subtracts two attack damage, with a minimum of one damage on a successful hit. On 3–5, Slowed removes one step. On 6–9, Rush adds one step but reduces Guard by two. On 10–15, Focus adds two Bolt damage until you move. On 16–19, Shaken subtracts one attack power from each foe before armor and Guard. A natural 20 adds two attack damage. Turn effects expire after the enemy response. Movement uses four directions. Attack range counts diagonals, so Strike can reach all eight surrounding tiles. Rocks block movement; spells can travel over them.
+Each d20 face has a 5% chance. At battle start every combatant rolls d20 + DEX modifier. Highest total acts first and the order repeats. Heroes win ties; tied foes use their spawn order. The large die shows the natural roll. **Tactics & log** shows the last nine events, including modifiers, saves and damage.
 
-Each legal attack costs mana and rolls a separate d20. A miss (21%) deals zero. A normal hit (78%) adds the damage die to the displayed bonus. A critical hit (1%) doubles the rolled die before adding the bonus. For example, a critical Strike rolling 6 on the d8 with +4 power deals 16 damage. Firestorm shares one hit and damage result across all targets in range. Guard always succeeds and rolls a d4 for block.
+Move up to 30 feet before or after acting, in five-foot steps along the grid. Range includes diagonals. Rocks block movement. Enemies move up to three tiles toward you and can attack immediately if in reach. Each actor gets one reaction, which refreshes at the start of their turn. Leaving melee reach triggers an automatic melee attack before the step. A red diamond means the click path crosses such a boundary. Skeletons attack up to four tiles away and retreat after a close attack, which can trigger your reaction. Kings and Gatekeepers have two-tile melee reach; others have one.
 
-Sun adds 2 Firestorm damage. Rain subtracts 2 Firestorm damage and adds 3 Bolt damage. Frost adds 4 block. Storms add 2 Strike damage and subtract 2 block. Blades increase Strike damage and mail reduces incoming damage. Two Ash pieces add 1 attack damage. Two Oak pieces block 3 extra damage each turn.
+### Actions
 
-At zero mana or **End Turn**, enemies already in range attack. Skeletons reach four tiles, kings and Gatekeepers reach two, and other enemies reach one. Armor and Guard reduce the combined damage. **At risk** shows maximum HP loss before defense. Enemies outside range advance up to two steps and wait until their next action to attack.
+Choose one main action, and up to one bonus action in either order. End your turn explicitly. Slots refill at the next battle. The Knight has one slot, the Mage two.
 
-A single defense roll covers all attackers. A 10–15 parries two damage. A 16+ dodges the entire volley. On 20 the hero also counters the first attacker for five damage. After taking attack damage, roll 9+ (50%) to resist the strongest attacker’s condition. Skeletons hex (−1 attack damage), bats and kings daze (−1 step), and other foes poison (−2 HP at turn end, bypassing defense). A condition lasts through one player turn. Poison alone does not trigger another save.
+| Choice | Cost | Effect |
+| --- | --- | --- |
+| Strike | Action | Melee, 5 ft. STR + proficiency to hit. Longsword 1d8 or staff 1d6, plus STR modifier. |
+| Bolt | Action | Ranged cantrip, 35 ft. INT + proficiency to hit. 1d10, or 2d10 at level 5. |
+| Firestorm | Action + slot | All foes within 20 ft. Roll 3d6 once as Knight or 4d6 as Mage. Each foe rolls a DEX save against 8 + INT modifier + proficiency. Success halves damage, rounded down. |
+| Dodge | Action | Incoming attacks have disadvantage until your next turn. |
+| Dash | Action | Add your speed to your remaining movement. |
+| Disengage | Action | Movement provokes no opportunity attacks this turn. |
+| Guard | Bonus | Gain 1d4 + 1 temporary HP. Keep the higher pool; it absorbs damage first and expires after battle. |
+| Feint | Bonus | Advantage on your next attack this turn. |
 
-After victory, a luck check of 16+ awards a random uncollected die, or an extra rune if all dice are owned. Bells 1, 4 and 7 guarantee a die if any remain. Otherwise 10–15 awards ten bonus gold. Select a die before rolling. Blood adds two attack damage at half HP or less, Frost adds two armor, and Cursed adds three attack damage but widens the Guard curse to 1–5. The starting Vale die has no extra modifiers. Dice are collected for the current run only.
+### Reading a roll
+
+An attack hits when d20 + attack bonus meets or exceeds the target's Armor Class. A natural 1 always misses. A natural 20 always hits and rolls the damage dice twice, adding flat modifiers once. These exceptions apply to attacks, not initiative or ordinary saves. The game rolls each enemy attack separately.
+
+For example, a starting Knight rolls 12 + 3 STR + 2 proficiency = 17 against a goblin's AC 15. The attack hits. A longsword roll of 6 deals 9 damage before weather and gear. On a critical hit, rolls of 6 and 2 would deal 11. The Knight needs a natural 10 or better here: a 55% chance to hit, including criticals.
+
+Advantage rolls two d20s and keeps the higher. Disadvantage keeps the lower. Opposing sources cancel and duplicates never stack. Against that goblin the Knight hits 79.75% of the time with advantage and 30.25% with disadvantage. Any adjacent enemy gives Bolt disadvantage.
+
+After a foe damages your HP, roll a save against DC 8 + its attack bonus. Add your ability modifier and proficiency if trained. Skeletons hex (WIS save, −2 AC), bats and kings daze (CON, half speed), and others poison (CON, attack disadvantage). The latest failed save sets the condition until your turn ends.
+
+### Solo recovery
+
+At 0 HP enemies pause and the lantern protects you while you roll death saves. A 10 or higher succeeds. A natural 1 counts as two failures. A natural 20 immediately restores 1 HP. Three failures end the run. Three successes stabilize you; the lantern restores 1 HP so you can act again without a party healer. Recovery resets both counts. This adaptation skips attacks on unconscious heroes and the tabletop wait after stabilization.
+
+## Equipment and weather
+
+Blades add their level to Strike attack and damage rolls. Mail adds its level to AC. Matching Ash gear adds 1 damage and matching Oak adds 1 AC. Sun adds 2 Firestorm damage. Rain subtracts 2 Firestorm damage and adds 3 Bolt damage. Frost adds 2 temporary HP to Guard. Storms add 2 Strike damage and subtract 1 from Guard.
+
+After victory, roll d20 + CHA modifier. A total of 16+ grants a random uncollected die, or a rune if all are owned. Bells 1, 4 and 7 guarantee a die if any remain. Otherwise 10–15 awards ten bonus gold. Before initiative choose Vale (no perk), Blood (+2 damage at half HP or less), Frost (+1 AC), or Cursed (+3 damage, −2 AC). All use the same fair d20.
 
 ## The ten bells
 
-Each victory awards 13–20 gold plus the wave number, one rune and up to 5 HP. Each wave has a 0.5% chance to replace the third enemy with a loot goblin carrying an additional 5–80 gold. The tenth wave rolls for its second enemy: 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King and 10% ordinary monster.
+Each victory awards 13–20 gold plus the wave number, one rune and up to 5 HP. A loot goblin has a 0.5% chance to replace the third enemy, carrying an additional 5–80 gold. The tenth wave's second foe is 2% Ancient King, 8% Elite King, 60% Dusk King, 20% Frail King and 10% ordinary monster.
 
-Clearing all ten waves resolves Mira's rescue and reveals a second die. A defeat ends the run. Only preferences, bindings and hero unlocks persist.
+Clear bell 3 to unlock the Mage. Clearing all ten waves resolves Mira's rescue and reveals a second die. Only preferences, bindings and hero unlocks persist.
+
+## Rules attribution
+
+This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode. Rules have been adapted as described above. Duskroll is an independent game.

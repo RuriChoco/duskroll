@@ -19,7 +19,7 @@ public partial class Battle
     float Swing => Mathf.SmoothStep(.23f,.50f,progress);
     float Reach => Mathf.SmoothStep(.24f,Contact,progress)*(1-Mathf.SmoothStep(.55f,.95f,progress));
     float Wind => S(Math.Min(1,progress/.37f)*Mathf.Pi);
-    float ImpactStrength => replying ? game.Taken>0?1:game.Defense==20?1.4f:0 :
+    float ImpactStrength => replying ? game.Taken>0?1:game.CounterDamage>0?1.4f:0 :
         game.LastAmount==0?0:game.Accuracy==20?1.75f:effect==2?.25f:1;
     Vector2 AimPoint => replying ? attackers.Length==0?Grid(walker)+Vector2.Right:Grid(Point(attackers[0].Place))
         : Grid(Point(struck[0]));
@@ -38,7 +38,7 @@ public partial class Battle
         if(enemies)
         {
             BeginEnemyMove();
-            attackers=game.Foes.Where(game.Threat).ToArray();
+            attackers=game.Acting is Foe foe && game.Threat(foe)?[foe]:[];
         }
         if(AimPoint.X!=Grid(walker).X) facing=Math.Sign(AimPoint.X-Grid(walker).X);
         backView=false;
@@ -48,14 +48,14 @@ public partial class Battle
     void AdvanceMotion(float delta)
     {
         bool before=!Impact;
-        elapsedFraction=Math.Min(1,elapsedFraction+delta/(replying?.84f:effect==0?.58f:.72f));
+        elapsedFraction=Math.Min(1,elapsedFraction+delta/(replying?attackers.Length==0?.43f:.76f:effect==0?.58f:.72f));
         progress=elapsedFraction;
         if(before && Impact)
         {
             if(replying)
             {
                 game.Respond();
-                CombatSound(game.Taken>0?Cue.Hit:game.Defense>=16 || attackers.Length==0?Cue.Swish:Cue.Clang);
+                CombatSound(game.Taken>0?Cue.Hit:game.EnemyMiss || attackers.Length==0?Cue.Swish:Cue.Clang);
             }
             else
             {
@@ -156,7 +156,7 @@ public partial class Battle
         {
             if(attackers.Length==0) { Actor(hero,p,false,false,facing);return; }
             float kick=S(Mathf.Pi*Math.Min(1,After*1.45f));
-            if(Impact && game.Defense>=16)
+            if(Impact && game.EnemyMiss)
             {
                 var slide=(-dir*38+dir.Orthogonal()*29)*kick;
                 if(!reducedMotion) Pose(hero,p+slide*.4f,facing,5,-.28f,6,1,91,.3f);
@@ -419,21 +419,22 @@ public partial class Battle
                 }
             }
             if(!Impact) return;
-            if(game.Defense==20 && game.CounterTarget!=null)
+            if(game.CounterTarget!=null)
             {
                 var p=Grid(Point(game.CounterTarget.Place));
-                Lightning(hero,p);Sparks(p,Gold,true);
-                Label("−5",p.X,p.Y-53-30*After,30,Gold);
+                Slash(hero,(p-hero).Normalized(),Gold,true);
+                if(game.CounterDamage>0) Sparks(p,Gold,true);
+                Label(game.CounterDamage==0?"Miss":$"−{game.CounterDamage}",p.X,p.Y-53-30*After,30,Gold);
             }
             if(game.Taken>0)
             {
                 Sparks(hero,Red);
                 Label($"−{game.Taken}",hero.X,hero.Y-59-32*After,33,Red,true);
             }
-            else if(game.Defense>0)
+            else if(game.EnemyRoll>0)
             {
-                if(game.Defense<16) Barrier(hero);
-                Label(game.Defense>=16?"Dodge":"Block",hero.X,hero.Y-54-33*After,26,Mint,true);
+                if(!game.EnemyMiss) Barrier(hero);
+                Label(game.EnemyMiss?"Miss":"Block",hero.X,hero.Y-54-33*After,26,Mint,true);
             }
             return;
         }
@@ -449,7 +450,7 @@ public partial class Battle
         {
             var p=Grid(Point(cell))-V(0,13);
             var dir=(p-hero).Normalized();
-            bool miss=Impact && game.LastAmount==0;
+            bool miss=Impact && effect is 0 or 3 && game.DamageRoll==0;
             if(effect==0)
             {
                 Slash(hero+dir*30,dir,game.Mage?"dc8aff":Gold,strikePattern==2);
@@ -460,7 +461,7 @@ public partial class Battle
             if(effect==3) Lightning(castPoint,miss?p-V(0,55):p);
             if(!Impact) continue;
             if(!miss && effect!=2) Sparks(p,effect==3?"d483ff":Gold,game.Accuracy==20);
-            string result=miss?"Miss":effect==2?$"+{game.Block}":$"−{game.LastAmount}";
+            string result=miss?"Miss":effect==2?$"+{game.LastAmount}":$"−{game.DamageAt(cell)}";
             float lift=42*Mathf.SmoothStep(0,.5f,After)-12*Mathf.SmoothStep(.6f,1,After);
             float y=p.Y-58-lift;
             if(cell.Y==0) y=p.Y+58+lift*.4f;

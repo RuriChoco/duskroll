@@ -9,7 +9,8 @@ public partial class Battle
 {
     readonly Queue<Cell> path=new();
     readonly HashSet<Cell> reachable=new();
-    (Cell pos,int steps,int turn,int mana) reachKey;
+    readonly HashSet<Cell> risky=new();
+    (Cell pos,int steps,int turn,int living,bool disengaged) reachKey;
     readonly Cell[] starts=new Cell[3];
     void BeginEnemyMove()
     {
@@ -62,11 +63,12 @@ public partial class Battle
             if(game.Foes[index].Alive) { target=index; return; }
         }
     }
+    string Unavailable(int n) => n==2?"Bonus action spent.":n==1 && game.Slots==0?
+        "No spell slots left. Bolt costs no slot.":game.ExtraStrike?"Extra Attack: use Strike.":"Action spent. Move or end your turn.";
     void Select(int n)
     {
         if(!CanInteract || game.Phase!=Phase.Play) return;
-        if(n==2 && game.Cursed) { Notice("Cursed: Guard is locked this turn.");return; }
-        if(!game.CanPlay(n)) { Notice(n==2 && game.Block>0?"Guard is already active.":"Not enough mana."); return; }
+        if(!game.CanPlay(n)) { Notice(Unavailable(n)); return; }
         if(n is 1 or 2) { Cast(n);return; }
         skill=n;
         if(!game.InRange(skill,target))
@@ -151,6 +153,7 @@ public partial class Battle
             if(to.X!=pos.X) facing=Math.Sign(to.X-pos.X);
         }
         else path.Clear();
+        if(!Exploring && game.Opportunity.Length>0) Notice(game.Opportunity);
     }
     int Variant(int x,int y)
     {
@@ -269,11 +272,12 @@ public partial class Battle
     }
     void Arena()
     {
-        var key=(game.Hero,game.Steps,game.Turn,game.Mana);
+        var key=(game.Hero,game.Steps,game.Turn,game.Foes.Count(f=>f.Alive),game.Disengaged);
         if(reachKey!=key)
         {
             reachKey=key;
             reachable.Clear();
+            risky.Clear();
             var edge=new Queue<Cell>();
             edge.Enqueue(game.Hero);
             for(int step=0;step<game.Steps;step++)
@@ -283,7 +287,10 @@ public partial class Battle
                 foreach(var d in Cell.Directions)
                 {
                     var next=c+d;
-                    if(next!=game.Hero && game.Open(next) && reachable.Add(next)) edge.Enqueue(next);
+                    if(next==game.Hero || !game.Open(next) || !reachable.Add(next)) continue;
+                    // Match the four-way click path, including exits partway along it.
+                    if(risky.Contains(c) || game.Foes.Any(f=>game.Provokes(f,c,next))) risky.Add(next);
+                    edge.Enqueue(next);
                 }
             }
         }
@@ -323,6 +330,7 @@ public partial class Battle
                 Box(p.X-46,p.Y-36,92,72,hover?"8bfde67c":"80ffe125");
                 if(c==game.Hero || hover) CornersAt(p,c==game.Hero?Gold:Mint);
                 else Dot(p.X,p.Y,4,"bcffe6b5");
+                if(nearby && risky.Contains(c)) Diamond(p.X,p.Y,6,Red);
             }
             if(game.Rocks.Contains(c)) Prop(3,p.X,p.Y+20,90);
         }
@@ -349,8 +357,8 @@ public partial class Battle
                 var f=game.Foes[i];
                 if(f.Place.Y!=y) continue;
                 var p=Grid(Point(f.Place));
-                bool hurt=animating && Impact && (replying ? game.CounterTarget==f :
-                    effect!=2 && game.LastAmount>0 && struck.Contains(f.Place));
+                bool hurt=animating && Impact && (replying ? game.CounterTarget==f && game.CounterDamage>0 :
+                    effect!=2 && game.DamageAt(f.Place)>0);
                 if(!f.Alive && !hurt) continue;
                 int n=i;
                 bool hover=Hot(p.X-46,p.Y-36,92,72,()=>{if(game.Phase==Phase.Play) {target=n;Cast(skill,n);}});
@@ -372,7 +380,7 @@ public partial class Battle
                 if(game.Threat(f))
                 {
                     Dot(p.X+31,p.Y-31,15,"992342");
-                    Label($"{game.EnemyPower(f)}",p.X+31,p.Y-31,18);
+                    Label($"+{f.Attack}",p.X+31,p.Y-31,18);
                 }
                 if(!walking && mark && !hurt) Pointer(p.X,p.Y-59+S(clock*4)*3,Gold);
             }

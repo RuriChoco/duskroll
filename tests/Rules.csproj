@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Run.cs" />
+    <Compile Include="../src/Turns.cs" />
     <Compile Include="../src/Expedition.cs" />
     <Compile Include="../src/Preferences.cs" />
   </ItemGroup>

@@ -245,9 +245,9 @@ public partial class Battle
     {
         string instruction=lesson switch {
             0 => controller?"Choose a trail. Move with the left stick or click a landmark.":$"Choose a trail. Move with {MoveHint} or click a landmark.",
-            1 => "Roll 8+ to act first. You get 4 mana every turn.",
-            2 => "Click mint dots to move. Strike up close or cast Firestorm.",
-            _ => "4+ hits. Guard reduces damage before your defense roll."
+            1 => "Roll initiative. Your d20 + DEX sets your place in the order.",
+            2 => "Move on mint dots. Red diamonds risk opportunity attacks.",
+            _ => $"One action and one bonus per turn. {KeyName(13)} opens tactics and rolls."
         };
         float y=Exploring?762:105;
         Panel(387,y-24,666,48,Glass,Brass,20);

@@ -64,152 +64,138 @@ static void Visit(Run r,Stop stop)
     if(stop!=Stop.Forge) r.Forge(0);
     Check(r.Choice==route && r.Phase==Phase.Visit && r.Gold==gold && r.Runes==runes,"Service restrictions");
 }
-int[] weights=[7,7,7,6,6,6,6,5,5,5,5,5,5,5,5,4,4,3,3,1];
-Check(Enumerable.Range(0,100).Select(Run.D20).SequenceEqual(
-    weights.SelectMany((weight,i)=>Enumerable.Repeat(i+1,weight))),"Weighted d20 odds");
-for(int ticket=0;ticket<100;ticket++)
+static (Run r,Scripted dice) Battle(bool mage=false, bool start=true)
 {
-    var rng=new CheckRandom(8);
-    var r=new Run(false,rng);
+    var dice=new Scripted();
+    var r=new Run(mage,dice);
     Visit(r,Stop.Trader);
     r.EnterRound();
-    int[] values=Enumerable.Range(0,4).Select(r.Value).ToArray();
-    int expected=Run.D20(ticket),baseHit=r.Incoming;
-    rng.Ticket=ticket;
-    r.Roll();
-    Check(r.Die==expected && r.Mana==4 && r.Ambush==(expected<8),"Initiative and fixed mana");
-    Check(r.Steps==(expected switch {>=3 and <=5=>2, >=6 and <=9=>4, _=>3}),"Movement effects");
-    int change=expected<=2?-2:expected==20?2:0;
-    for(int i=0;i<4;i++)
-        Check(r.Value(i)==values[i]+(i==2?(expected is >=6 and <=9?-2:0):change)
-            +(i==3 && expected is >=10 and <=15?2:0),"Turn skill modifiers");
-    int incoming=baseHit-(expected is >=16 and <=19?1:0);
-    Check(r.Incoming==incoming,"Shaken damage preview");
-    if(r.Ambush)
+    if(start)
     {
-        rng.Ticket=90;
-        r.Respond();
-        Check(r.Phase==Phase.Play && r.Defense>=16 && r.Hp==r.MaxHp && r.Turn==1,"Lost initiative");
+        dice.Set(20,1,2,3);
+        r.Roll();
+        Check(r.Phase==Phase.Play && r.Steps==6 && r.Slots==r.MaxSlots,"Start turn");
     }
-    Check(r.CanPlay(2)==(expected!=1),"Curse locks Guard");
-    rng.Ticket=ticket;
-    r.Play(3,0);
-    Check(r.Accuracy==expected,"Weighted attack roll");
-    int hp=r.Hp,risk=r.Incoming;
-    Check(!r.CanReroll,"No rerolls after an action");
-    r.EndTurn();
-    r.Respond();
-    int hit=expected>=16?0:Math.Max(0,risk-(expected>=10?2:0));
-    Check(r.Defense==expected && r.Hp==hp-hit && r.Effect==TurnEffect.None && !r.Cursed,"Defense and expiry");
-    Check((r.CounterTarget!=null)==(expected==20),"Counter on 20");
-    Check((r.Status!=Affliction.None)==(hit>0 && expected<9),"Saving throw");
-    r.Respond();
-    Check(r.Hp==hp-hit && r.Turn==2,"Cannot repeat enemy turn");
+    return (r,dice);
 }
-var luckRng=new CheckRandom(8);
-var push=new Run(false,luckRng);
-Visit(push,Stop.Trader);
-push.EnterRound();
-luckRng.Ticket=60;
-push.Roll();
-luckRng.Ticket=0;
-push.Reroll();
-Check(push.Mana==3 && push.Cursed && push.CanReroll && !push.Ambush,"Reroll curse");
-luckRng.Ticket=99;
-push.Reroll();
-Check(push.Mana==3 && push.Die==20 && push.Hp==push.MaxHp-4 && !push.CanReroll && !push.CanPlay(2),"HP reroll");
-push.Reroll();
-Check(push.Rerolls==2 && push.Hp==push.MaxHp-4,"Reroll cap");
-foreach(var (sprite,status) in new[]{("bat",Affliction.Dazed),("skull",Affliction.Hexed),("slime",Affliction.Poisoned)})
 {
-    var rng=new CheckRandom(8);
-    var r=new Run(false,rng);
-    Visit(r,Stop.Trader);
-    r.EnterRound();
-    r.Foes[1]=new Foe("Attacker",sprite,20,12){Place=new(4,3)};
-    rng.Ticket=60;
+    var (r,d)=Battle(start:false);
+    d.Set(10,10,9,14);
     r.Roll();
-    r.EndTurn();
-    rng.Ticket=0;
+    Check(r.Initiative==11 && r.Acting==r.Foes[0],"DEX initiative, stable enemy tie");
     r.Respond();
-    Check(r.Status==status && r.Save==1 && r.Taken==12,"Failed saving throw");
-    rng.Ticket=60;
-    r.Roll();
-    Check(r.Steps==(status==Affliction.Dazed?2:3) && r.Value(0)==(status==Affliction.Hexed?3:4),
-        "Daze and hex penalties");
-    rng.Ticket=90;
-    r.EndTurn();
+    Check(r.Acting==r.Foes[0] && r.Threat(r.Foes[0]),"Move then attack");
+    d.Set(1,1);
     r.Respond();
-    Check(r.Taken==(status==Affliction.Poisoned?2:0) && r.Status==Affliction.None && r.Save==0,
-        "Poison bypasses dodge; status expires");
+    Check(r.Acting==r.Foes[2],"Second fast enemy");
+    r.Respond();
+    r.Respond();
+    Check(r.Phase==Phase.Play,"Hero wins tie");
+    r.EndTurn();
+    Check(r.Acting==r.Foes[1],"Wrap to slower enemy");
+    d.Set(12,5,10);
+    r.Respond();
+    Check(r.Taken==7 && r.Hp==33 && r.Status==Affliction.Hexed && r.AC==14,"AC tie and failed WIS save");
+    Check(r.Acting==r.Foes[0],"Initiative persists");
 }
-// Rain and Weakened stack. An independent, successful attack must still deal at least 1.
-foreach(int damage in new[]{1,2,6})
+for(int face=1;face<=20;face++)
 {
-    var rng=new CheckRandom(8);
-    var r=new Run(false,rng);
-    int trader=Array.FindIndex(r.Map.Routes,route=>route.Stop==Stop.Trader);
-    r.Map.Routes[trader]=r.Map.Routes[trader] with {Weather=Weather.Rain};
-    Visit(r,Stop.Trader);
-    r.EnterRound();
-    rng.Ticket=0;
-    r.Roll();
-    rng.Ticket=90;
-    r.Respond();
-    rng.Ticket=50;
-    rng.FireDie=damage;
+    var (r,d)=Battle();
+    Check(r.Mod(Ability.Cha)==-1 && r.AttackBonus(0)==5 && r.SaveBonus(Ability.Con)==5,"Modifiers");
+    r.Foes[0].Place=new(4,3);
+    r.Play(0,1);r.Play(3,7);r.Play(-1);r.Play(4);r.Roll();
+    Check(r.ActionReady && r.Die==20 && !r.Move(new(4,3)) && !r.Move(new(5,3)),"Illegal actions");
+    d.Set(face,3,6);
+    r.Play(0,0);
+    Check(r.Accuracy==face && !r.ActionReady && r.BonusReady,"Fair d20 and action");
+    Check(r.DamageRoll==(face==20?9:face>=10?3:0),"AC 15 and independent crit dice");
+    Check(r.LastAmount==(face<10?0:r.DamageRoll+r.Value(0)),"Damage modifier once");
+    d.Set(3);
+    r.Play(2);
+    Check(!r.CanPlay(2) && r.Block==3+r.Value(2) && r.Move(new(3,2)),"Guard and move after action");
+}
+{
+    var (r,d)=Battle();
+    d.Set(4,3,5,1,20,10);
     r.Play(1);
-    Check(r.Effect==TurnEffect.Weakened && r.Value(1)==-1 && r.LastAmount==Math.Max(1,damage-1),
-        "Weakened Firestorm in rain");
+    Check(r.DamageRoll==12 && r.Slots==0 && r.Accuracy==0,"Firestorm slot");
+    Check(r.DamageAt(r.Foes[0].Place)==r.LastAmount && r.DamageAt(r.Foes[1].Place)==r.LastAmount/2,
+        "Individual DEX saves");
+    r.EndTurn();
+    d.Set(1);
+    while(r.Phase==Phase.Reply) r.Respond();
+    Check(!r.CanPlay(1) && r.CanPlay(3),"Cantrip without slots");
 }
-var sample=new Run(false,new CheckRandom(4){Ticket=60});
-Visit(sample,Stop.Trader);
-sample.Buy(0);
-int balance=sample.Gold;
-sample.Buy(0);
-Check(sample.Gold==balance && sample.Equipped[0]!=null,"No repeated purchases");
-sample.EnterRound();
-sample.Roll();
-int mp=sample.Mana;
-sample.Roll(); sample.Play(-1);sample.Play(4);sample.Play(0,0);sample.Play(3,7);
-Check(sample.Mana==mp && sample.Steps==3 && !sample.Move(new(5,3)),"No teleport, reroll or illegal attacks");
-int focused=sample.Value(3);
-Check(sample.Move(new(4,3)) && sample.Value(3)==focused-2 && !sample.CanReroll &&
-      sample.Move(new(4,4)) && !sample.Move(new(5,4)) &&
-      sample.Move(new(4,3)) && !sample.Move(new(4,4)),"Step limit and unit collision");
-sample.Play(2);
-sample.Play(2);
-Check(sample.Block is >=7 and <=10 && sample.Mana==mp-1,"Guard once");
-while(sample.Phase!=Phase.Lost) { sample.Roll(); sample.EndTurn(); sample.Respond(); }
-Check(sample.Hp==0,"Loss");
-int crits=0,misses=0,goblins=0;
-var dice=new HashSet<int>();
+foreach(bool adjacent in new[]{true,false})
+foreach(bool feint in new[]{true,false})
+{
+    var (r,d)=Battle(true);
+    if(adjacent) r.Foes[0].Place=new(4,3);
+    if(feint) r.Use(Tactic.Feint);
+    Check(r.CanPlay(2)!=feint && r.AttackBonus(3)==5 && r.SpellDC==13,"Bonus action and casting");
+    d.Set(12,feint==adjacent?6:adjacent?2:18,6);
+    r.Play(3,1);
+    Check(r.Accuracy==(feint==adjacent?12:feint?18:2),"Advantage, disadvantage, cancellation");
+}
+foreach(var tactic in Enum.GetValues<Tactic>())
+{
+    var (r,d)=Battle();
+    var foe=r.Foes[0];
+    foe.Place=new(4,3);
+    r.Use(tactic);
+    Check(r.Steps==(tactic==Tactic.Dash?12:6),"Dash");
+    d.Set(18,1,12);
+    Check(r.Move(new(2,3)),"Retreat");
+    Check(foe.Reaction==(tactic==Tactic.Disengage),"Disengage and enemy reaction");
+    Check(r.Hp==(tactic is Tactic.Disengage or Tactic.Dodge?40:37),"Dodge and opportunity damage");
+    int hp=r.Hp;
+    Check(r.Move(new(3,3)) && r.Move(new(2,3)) && r.Hp==hp,"No duplicate opportunity");
+}
+{
+    var (r,d)=Battle();
+    r.Foes[1].Place=new(4,3);
+    r.EndTurn();
+    d.Set(1,14,4);
+    r.Respond();
+    Check(!r.Reaction && r.CounterDamage>0 && r.Foes[1].Place.Distance(r.Hero)>1,"Hero opportunity attack");
+}
+foreach(int[] saves in new int[][]{[1,9],[10,11,10],[20]})
+{
+    var (r,d)=Battle();
+    r.Foes[1]=new Foe("Boss","king",60,33){Place=new(4,3),Initiative=14};
+    r.EndTurn();
+    d.Set(20,4,5);
+    r.Respond();
+    Check(r.Phase==Phase.Roll && r.Hp==0 && !r.CanEquip && !r.CanPlay(0),"Downed");
+    d.Set(saves);
+    foreach(int n in saves) r.Roll();
+    Check(saves[0]==1?r.Phase==Phase.Lost:r.Phase==Phase.Play && r.Hp==1 && r.Successes==0,"Death saves");
+}
+int crits=0,misses=0,goblins=0,deaths=0;
 foreach(bool mage in new[]{false,true})
 {
     int wins=0;
     for(int seed=0;seed<500;seed++)
     {
         var r=new Run(mage,new Random(seed));
-        for(int step=0;step<800 && r.Phase is not (Phase.Won or Phase.Lost);step++)
+        for(int step=0;step<1200 && r.Phase is not (Phase.Won or Phase.Lost);step++)
         {
             if(r.Phase==Phase.Camp)
             {
-                Check(r.Dice.Count>=2 && r.Luck is >=1 and <=20,"Luck and collectible dice");
+                Check(r.Dice.Count>=2 && r.Luck is >=0 and <=20,"Loot");
                 r.Continue();
                 r.EquipDie(Relic.Vale);
-                int armor=r.Armor,attack=r.Value(0);
+                int ac=r.AC;
                 foreach(var die in r.Dice)
                 {
                     r.EquipDie(die);
-                    Check(r.EquippedDie==die,"Equip found die");
-                    Check(r.Armor==armor+(die==Relic.Frost?2:0) &&
-                          r.Value(0)==attack+(die==Relic.Cursed?3:die==Relic.Blood && r.Hp*2<=r.MaxHp?2:0),
-                          "Collectible die perks");
+                    Check(r.AC==ac+(die==Relic.Frost?1:die==Relic.Cursed?-2:0),"Die AC");
                 }
+                r.EquipDie(r.Dice.Contains(Relic.Frost)?Relic.Frost:Relic.Vale);
             }
             if(r.Phase==Phase.Travel)
             {
-                var stop=r.Round%2==1 ? Stop.Forge : Stop.Trader;
+                var stop=r.Round%2==1?Stop.Forge:Stop.Trader;
                 var options=r.Map.Routes.Where((_,i)=>r.Accessible(i)).Select(n=>n.Stop).ToArray();
                 if(!options.Contains(stop)) stop=options.First();
                 if(r.Hp<r.MaxHp-20 && options.Contains(Stop.Shrine)) stop=Stop.Shrine;
@@ -225,46 +211,45 @@ foreach(bool mage in new[]{false,true})
                 r.EnterRound();
                 if(r.Foes.Any(f=>f.Sprite=="loot")) goblins++;
             }
-            if(r.Phase==Phase.Roll) r.Roll();
+            if(r.Phase==Phase.Roll) { if(r.Hp==0) deaths++;r.Roll();continue; }
             if(r.Phase==Phase.Reply) { r.Respond();continue; }
-            var equipped=r.EquippedDie;
-            r.EquipDie(Relic.Vale);
-            Check(r.EquippedDie==equipped && r.Cursed==(r.Die<=(equipped==Relic.Cursed?5:1)),"Locked die and curse threshold");
             var living=r.Foes.Where(f=>f.Alive).ToArray();
             Check(living.Select(f=>f.Place).Distinct().Count()==living.Length && r.Open(r.Hero),"Occupancy");
+            if(r.CanPlay(2)) { r.Play(2);continue; }
+            if(!r.ActionReady && !r.ExtraStrike) { r.EndTurn();continue; }
             int target=Array.IndexOf(r.Foes,living.MinBy(f=>f.Place.Distance(r.Hero)*1000+f.Hp));
-            for(int i=0;i<3 && !r.InRange(0,target);i++)
+            bool fire=r.CanPlay(1) && living.Count(f=>f.Place.Distance(r.Hero)<=4)>=2;
+            while(!fire && r.Steps>0 && !r.InRange(0,target) && !mage)
             {
-                var from=r.Hero;
-                var next=Cell.Directions.Select(d=>from+d).Where(r.Open)
-                    .MinBy(c=>c.Distance(r.Foes[target].Place));
+                var next=Cell.Directions.Select(d=>r.Hero+d).Where(r.Open).MinBy(c=>c.Distance(r.Foes[target].Place));
                 if(!r.Move(next)) break;
             }
-            int card=r.CanPlay(2) && r.Incoming>=9 ? 2 :
-                r.CanPlay(1) && Enumerable.Range(0,3).Count(i=>r.InRange(1,i))>=2 ? 1 :
-                r.InRange(0,target) ? 0 : r.CanPlay(3) && r.InRange(3,target) ? 3 : 2;
-            if(!r.CanPlay(card)) { r.EndTurn();continue; }
-            int bonus=r.Value(card);
+            if(r.Phase!=Phase.Play) continue;
+            int card=fire?1:!mage && r.InRange(0,target)?0:3;
+            if(!r.CanPlay(card) || !r.InRange(card,target)) { r.EndTurn();continue; }
             r.Play(card,target);
-            dice.Add(Run.Sides(card));
             if(r.Accuracy==20) crits++;
-            if(r.Accuracy is >=1 and <=3) { misses++; Check(r.LastAmount==0,"Miss"); }
-            else Check(r.DamageRoll>=1 && r.DamageRoll<=Run.Sides(card) &&
-                       r.LastAmount==Math.Max(1,r.DamageRoll*(r.Accuracy==20?2:1)+bonus),"Damage calculation");
+            if(r.Accuracy>0 && r.DamageRoll==0) misses++;
+            if(r.Accuracy==1) Check(r.LastAmount==0,"Natural 1");
+            if(r.Level>=5 && card==3) Check(r.Count(3)==2,"Cantrip scaling");
         }
-        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Round==10),"Terminal state");
+        Check(r.Phase==Phase.Lost || (r.Phase==Phase.Won && r.Level==6),"Terminal state");
         if(r.Phase==Phase.Won) wins++;
     }
     Console.WriteLine($"{(mage?"Mage":"Knight")} wins: {wins}/500");
     Check(wins>0,"Winnable");
 }
-Check(crits>0 && misses>0 && goblins>0 && dice.Count==4,$"Random event coverage: {crits}, {misses}, {goblins}, dice {string.Join(',',dice)}");
-Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Critical hits: {crits}; misses: {misses}; goblins: {goblins}.");
+Check(crits>0 && misses>0 && goblins>0 && deaths>0,"Random event coverage");
+Console.WriteLine($"Passed 3,000 routes and 1,000 runs. Crits {crits}, misses {misses}, goblins {goblins}, death saves {deaths}.");
 
-sealed class CheckRandom(int seed):Random(seed)
+sealed class Scripted():Random(8)
 {
-    public int? Ticket;
-    public int? FireDie;
-    public override int Next(int min,int max) => min==1 && max==7 && FireDie.HasValue ? FireDie.Value : base.Next(min,max);
-    public override int Next(int maxValue) => maxValue==100 && Ticket.HasValue ? Ticket.Value : base.Next(maxValue);
+    Queue<int> values=new();
+    public void Set(params int[] next) => values=new(next);
+    public override int Next(int min,int max)
+    {
+        if(!values.TryDequeue(out int n)) return base.Next(min,max);
+        if(n<min || n>=max) throw new Exception($"Unexpected roll {n} for [{min},{max})");
+        return n;
+    }
 }

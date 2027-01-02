@@ -4,7 +4,7 @@ Duskroll is a public, offline single-player game. Anyone can inspect the source 
 
 ## Player data
 
-`user://profile.cfg` contains five boolean flags: the Mage unlock, mute, soundtrack, tutorial and reduced motion preferences. The game accepts the earlier two-flag and four-flag formats as well. It reads at most 513 bytes, rejects unexpected fields, and uses defaults for invalid data. It writes a temporary file beside the profile and replaces the previous file after flushing. Gold, mana, enemy state and inventory live only in memory.
+`user://profile.cfg` contains five boolean flags: the Mage unlock, mute, soundtrack, tutorial and reduced motion preferences. The game accepts the earlier two-flag and four-flag formats as well. It reads at most 513 bytes, rejects unexpected fields, and uses defaults for invalid data. It writes a temporary file beside the profile and replaces the previous file after flushing. Gold, spell slots, enemy state and inventory live only in memory.
 
 `user://bindings.bin` is a fixed-length list of keys and controller buttons. Invalid or duplicate bindings fall back to defaults. These checks reduce accidental corruption; preferences are still editable on the player's machine.
 
@@ -12,7 +12,7 @@ Duskroll is a public, offline single-player game. Anyone can inspect the source 
 
 ## Releases
 
-- Download from [GitHub Releases](https://github.com/RuriChoco/duskroll/releases). Compare the release digest with `Get-FileHash .\Duskroll-v0.4.1-win-x64.zip` in PowerShell. The builds are unsigned. A matching digest checks the download against the published archive.
+- Download from [GitHub Releases](https://github.com/RuriChoco/duskroll/releases). Compare the release digest with `Get-FileHash .\Duskroll-v0.5.0-win-x64.zip` in PowerShell. The builds are unsigned. A matching digest checks the download against the published archive.
 - Export from a clean checkout. Keep signing keys and access tokens outside the project. The export preset disables script content and debug symbols; compiled .NET assemblies remain inspectable.
 - `package.py` selects the executable, resource pack, declared .NET runtime files and specific notices. Avoid adding credentials or personal files to game resources.
 - Run `dotnet list Duskroll.csproj package --vulnerable --include-transitive` and the tests in the README before a release.
